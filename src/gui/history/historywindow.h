@@ -12,6 +12,8 @@ class lmcSettings;
 class ChatMessageView;
 class QTreeWidgetItem;
 class QEvent;
+class QLineEdit;
+class QPushButton;
 
 class lmcHistoryWindow : public QWidget {
   Q_OBJECT
@@ -32,6 +34,8 @@ protected:
 private slots:
   void tvMsgList_currentItemChanged(QTreeWidgetItem* current, QTreeWidgetItem* previous);
   void btnClearHistory_clicked(void);
+  void btnExport_clicked(void);
+  void applyFilter(void);
 
 private:
   void setUIText(void);
@@ -40,5 +44,7 @@ private:
   Ui::HistoryWindow ui;
   lmcSettings* pSettings;
   ChatMessageView* pMessageLog;
+  QLineEdit* txtSearch = nullptr;
+  QPushButton* btnExport = nullptr;
   QList<SessionInfo> msgList;
 };

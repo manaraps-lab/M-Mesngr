@@ -155,6 +155,7 @@ void lmcTcpNetwork::initSendFile(QString* lpszReceiverId, QString* lpszAddress, 
                                       xmlMessage.data(XN_FILENAME), xmlMessage.data(XN_FILESIZE).toLongLong(), *lpszAddress, peerPort, (FileType)type);
   const bool senderDigest = xmlMessage.data(XN_FILEHASH) == QLatin1String("sha256");
   sender->setDigestEnabled(senderDigest);
+  sender->setStartOffset(xmlMessage.data(XN_FILEOFFSET).toLongLong());
   if(senderDigest && xmlMessage.data(XN_FILEENC) == QLatin1String("aes256gcm"))
     sender->setEncryptionKey(QByteArray::fromHex(xmlMessage.data(XN_FILEKEY).toLatin1()));
   qCInfo(lmcNetTcp(), "File %s: digest %s, encryption %s", qPrintable(xmlMessage.data(XN_FILEID)),
@@ -172,6 +173,7 @@ void lmcTcpNetwork::initReceiveFile(QString* lpszSenderId, QString* lpszAddress,
                                             xmlMessage.data(XN_FILENAME), xmlMessage.data(XN_FILESIZE).toLongLong(), *lpszAddress, tcpPort, (FileType)type);
   const bool receiverDigest = xmlMessage.data(XN_FILEHASH) == QLatin1String("sha256");
   receiver->setDigestEnabled(receiverDigest);
+  receiver->setResume(receiverDigest && type == FT_Normal, xmlMessage.data(XN_FILEOFFSET).toLongLong());
   if(receiverDigest && xmlMessage.data(XN_FILEENC) == QLatin1String("aes256gcm"))
     receiver->setEncryptionKey(QByteArray::fromHex(xmlMessage.data(XN_FILEKEY).toLatin1()));
   qCInfo(lmcNetTcp(), "File %s: digest %s, encryption %s", qPrintable(xmlMessage.data(XN_FILEID)),

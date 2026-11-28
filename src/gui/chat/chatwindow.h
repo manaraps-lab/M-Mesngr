@@ -86,6 +86,8 @@ private slots:
 
 private:
   QAbstractButton* btnCloseChat = nullptr;
+  bool embeddedMode = false;
+  bool pasteIntoChat();
   void createEmojiMenu(void);
   void createToolBar(void);
   void createHeader(User* pRemoteUser);

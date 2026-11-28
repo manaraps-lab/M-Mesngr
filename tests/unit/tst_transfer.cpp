@@ -22,7 +22,7 @@ private:
   // Runs one transfer; returns {sender outcome, receiver outcome}.
   QPair<Outcome, Outcome> run(const QString& src, const QString& dst, bool senderDigest, bool receiverDigest,
                               qint64 flipAt = -1, qint64 cutAt = -1, const QByteArray& senderKey = QByteArray(),
-                              const QByteArray& receiverKey = QByteArray());
+                              const QByteArray& receiverKey = QByteArray(), qint64 resumeAt = -1);
 private slots:
   void initTestCase() { QVERIFY(dir.isValid()); }
   void withDigestArrivesIntact_data();
@@ -35,6 +35,10 @@ private slots:
   void encryptedCorruptionIsDetected();
   void encryptedTruncationIsAnError();
   void wrongKeyIsAnError();
+  void resumeContinuesAPartialFile();
+  void resumeRejectsAWrongPartial();
+  void interruptedTransferCanBeResumed();
+  void resumedAndEncrypted();
   void corruptionIsDetected();
   void truncationIsAnError();
   void msgStreamSplitHeader();
@@ -59,7 +63,7 @@ QString TstTransfer::makeFile(const QString& name, qint64 size) {
 
 QPair<Outcome, Outcome> TstTransfer::run(const QString& src, const QString& dst, bool senderDigest,
                                          bool receiverDigest, qint64 flipAt, qint64 cutAt, const QByteArray& senderKey,
-                                         const QByteArray& receiverKey) {
+                                         const QByteArray& receiverKey, qint64 resumeAt) {
   const QString id(32, 'a');
   const qint64 size = QFileInfo(src).size();
   LoopbackServer server;
@@ -74,9 +78,13 @@ QPair<Outcome, Outcome> TstTransfer::run(const QString& src, const QString& dst,
   receiver.setDigestEnabled(receiverDigest);
   if(!receiverKey.isEmpty())
     receiver.setEncryptionKey(receiverKey);
+  if(resumeAt >= 0)
+    receiver.setResume(true, resumeAt);
   server.setReceiver(&receiver);
   FileSender sender(id, "bob", "alice", src, "x", size, "127.0.0.1", port, FT_Normal);
   sender.setDigestEnabled(senderDigest);
+  if(resumeAt > 0)
+    sender.setStartOffset(resumeAt);
   if(!senderKey.isEmpty())
     sender.setEncryptionKey(senderKey);
 
@@ -126,6 +134,68 @@ void TstTransfer::legacyPeerStillWorks() {
     QVERIFY2(r.second.done && r.second.op == FO_Complete, qPrintable(QString::number(size)));
     QCOMPARE(FileDigest::ofFile(dst), FileDigest::ofFile(src));
   }
+}
+
+void TstTransfer::resumeContinuesAPartialFile() {
+  const qint64 size = 3 * 1024 * 1024 + 17, cut = 1234567;
+  QString src = makeFile("rsrc.bin", size), dst = dir.filePath("rdst.bin");
+  QFile::remove(dst);
+  QFile in(src), part(FileReceiver::partialPath(dst));
+  QVERIFY(in.open(QIODevice::ReadOnly) && part.open(QIODevice::WriteOnly));
+  part.write(in.read(cut));
+  part.close();
+  auto r = run(src, dst, true, true, -1, -1, QByteArray(), QByteArray(), cut);
+  QCOMPARE(int(r.second.op), int(FO_Complete));
+  QCOMPARE(int(r.first.op), int(FO_Complete));
+  QCOMPARE(FileDigest::ofFile(dst), FileDigest::ofFile(src));
+  QVERIFY(!QFile::exists(FileReceiver::partialPath(dst)));
+}
+
+void TstTransfer::resumeRejectsAWrongPartial() {
+  const qint64 size = 2 * 1024 * 1024, cut = 500000;
+  QString src = makeFile("wsrc.bin", size), dst = dir.filePath("wdst.bin");
+  QFile::remove(dst);
+  QFile part(FileReceiver::partialPath(dst));
+  QVERIFY(part.open(QIODevice::WriteOnly));
+  part.write(QByteArray(cut, 'Z'));  // right length, wrong content
+  part.close();
+  auto r = run(src, dst, true, true, -1, -1, QByteArray(), QByteArray(), cut);
+  QCOMPARE(int(r.second.op), int(FO_Error));
+  QVERIFY(!QFile::exists(dst));
+  QVERIFY(!QFile::exists(FileReceiver::partialPath(dst)));
+}
+
+void TstTransfer::interruptedTransferCanBeResumed() {
+  const qint64 size = 6 * 1024 * 1024 + 5;
+  QString src = makeFile("isrc.bin", size), dst = dir.filePath("idst.bin");
+  QFile::remove(dst);
+  QFile::remove(FileReceiver::partialPath(dst));
+  auto r = run(src, dst, true, true, -1, 2000000, QByteArray(), QByteArray(), 0);
+  QCOMPARE(int(r.second.op), int(FO_Error));
+  QVERIFY(!QFile::exists(dst));
+  const qint64 have = QFileInfo(FileReceiver::partialPath(dst)).size();
+  QVERIFY(have > 0 && have < size);
+  QCOMPARE(FileReceiver::resumableOffset(dst, size), have);
+  auto r2 = run(src, dst, true, true, -1, -1, QByteArray(), QByteArray(), have);
+  QCOMPARE(int(r2.second.op), int(FO_Complete));
+  QCOMPARE(FileDigest::ofFile(dst), FileDigest::ofFile(src));
+  QVERIFY(!QFile::exists(FileReceiver::partialPath(dst)));
+}
+
+void TstTransfer::resumedAndEncrypted() {
+  const qint64 size = 5 * 1024 * 1024 + 99;
+  QString src = makeFile("esrc.bin", size), dst = dir.filePath("edst.bin");
+  QFile::remove(dst);
+  QFile::remove(FileReceiver::partialPath(dst));
+  const QByteArray key = FileCipher::randomKey();
+  auto r = run(src, dst, true, true, -1, 1500000, key, key, 0);
+  QCOMPARE(int(r.second.op), int(FO_Error));
+  const qint64 have = QFileInfo(FileReceiver::partialPath(dst)).size();
+  QVERIFY(have > 0);
+  const QByteArray key2 = FileCipher::randomKey();  // a new offer means a new key
+  auto r2 = run(src, dst, true, true, -1, -1, key2, key2, have);
+  QCOMPARE(int(r2.second.op), int(FO_Complete));
+  QCOMPARE(FileDigest::ofFile(dst), FileDigest::ofFile(src));
 }
 
 void TstTransfer::corruptionIsDetected() {

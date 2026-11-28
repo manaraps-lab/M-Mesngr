@@ -36,6 +36,9 @@ public:
   //  Encrypt the content with AES-256-GCM using this per-file key (see
   //  FileCipher). Only used when the peer agreed to it; requires the digest.
   void setEncryptionKey(const QByteArray& key);
+  //  Resume: skip the first `offset` bytes (the receiver already has them).
+  //  Ignored unless the digest is enabled, so the whole file is still verified.
+  void setStartOffset(qint64 offset) { startOffset = offset; }
 
   QString id;
   QString peerId;
@@ -64,6 +67,7 @@ private:
   QString address;
   int port;
   qint64 sentBytes;  //  bytes of file content handed to the socket
+  qint64 startOffset = 0;
   QTcpSocket* socket;
   QFile* file;
   QByteArray buffer;
@@ -97,6 +101,12 @@ public:
   void setEncryptionKey(const QByteArray& key);
   //  Address the peer was discovered at (used by the optional peer-address check).
   QString peerAddressText() const { return address; }
+  //  Resumable receive: data goes to "<name>.manara-part" and is renamed on success.
+  //  A dropped connection keeps the partial file so a re-sent file continues from it.
+  void setResume(bool enabled, qint64 offset) { resume = enabled; resumeOffset = offset; }
+  static QString partialPath(const QString& finalPath) { return finalPath + QStringLiteral(".manara-part"); }
+  //  Size of a usable partial file for finalPath (0 = none / stale / complete).
+  static qint64 resumableOffset(const QString& finalPath, qint64 fileSize);
 
   QString id;
   QString peerId;
@@ -111,6 +121,10 @@ private slots:
   void timer_timeout(void);
 
 private:
+  bool resume = false;
+  qint64 resumeOffset = 0;
+  QString writePath;
+  bool finalize();
   void receiveFile(void);
   void fail(void);
   //  Feeds decrypted/raw content bytes to the file and the digest check.

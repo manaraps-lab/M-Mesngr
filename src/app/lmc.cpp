@@ -2,6 +2,8 @@
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
 #include "lmc.h"
+#include <QPointer>
+#include "core/mute.h"
 #include "application.h"
 #include "core/uidefinitions.h"
 #include <QMessageBox>
@@ -229,6 +231,10 @@ void lmcCore::init(const QString& szCommandArgs) {
   pMessaging->init(pInitParams);
   pMainWindow->init(pMessaging->localUser, &pMessaging->groupList, pMessaging->isConnected());
   pPublicChatWindow->init(pMessaging->localUser, pMessaging->isConnected());
+  if(pMainWindow->isSingleWindow()) {
+    pPublicChatWindow->setEmbedded(true);
+    pMainWindow->embedChat(pPublicChatWindow);
+  }
 }
 
 bool lmcCore::start(void) {
@@ -1048,9 +1054,11 @@ void lmcCore::showChatWindow(lmcChatWindow* chatWindow, bool show, bool alert) {
     } else {
       pMainWindow->embedChat(chatWindow);
       pMainWindow->showChatIfIdle(chatWindow);
-      pMainWindow->showForChat();
-      if(alert)
-        qApp->alert(pMainWindow);
+      if(!Mute::isMuted(chatWindow->property("manaraPeer").toString())) {
+        pMainWindow->showForChat();
+        if(alert)
+          qApp->alert(pMainWindow);
+      }
     }
     return;
   }
@@ -1078,11 +1086,26 @@ void lmcCore::createChatRoomWindow(QString* lpszThreadId) {
   connect(pChatRoomWindow, &lmcChatRoomWindow::chatStarting, this, &lmcCore::startChat);
   connect(pChatRoomWindow, &lmcChatRoomWindow::closed, this, &lmcCore::chatRoomWindow_closed);
   pChatRoomWindow->init(pLocalUser, pMessaging->isConnected(), *lpszThreadId);
+  if(pMainWindow->isSingleWindow()) {
+    pChatRoomWindow->setEmbedded(true);
+    pMainWindow->embedChat(pChatRoomWindow);
+  }
 }
 
 void lmcCore::showChatRoomWindow(lmcChatRoomWindow* chatRoomWindow, bool show, bool alert, bool add) {
   // if show or add is specified, bring to top
-  if(show || add) {
+  if(pMainWindow->isSingleWindow()) {
+    chatRoomWindow->updateEmbeddedTitle();
+    if(show || add) {
+      pMainWindow->showEmbeddedChat(chatRoomWindow);
+      pMainWindow->restore();
+    } else {
+      pMainWindow->showChatIfIdle(chatRoomWindow);
+      pMainWindow->showForChat();
+      if(alert)
+        qApp->alert(pMainWindow);
+    }
+  } else if(show || add) {
     if(chatRoomWindow->windowState().testFlag(Qt::WindowMinimized))
       chatRoomWindow->setWindowState(chatRoomWindow->windowState() & ~Qt::WindowMinimized);
     chatRoomWindow->show();
@@ -1099,7 +1122,10 @@ void lmcCore::showChatRoomWindow(lmcChatRoomWindow* chatRoomWindow, bool show, b
   // add should be specified only when the local user is creating a new chat room
   if(add) {
     QStringList excludeList(pMessaging->localUser->id);
+    QPointer<lmcChatRoomWindow> guard(chatRoomWindow);
     QStringList selectedContacts = showSelectContacts(chatRoomWindow, UC_GroupMessage, &excludeList);
+    if(!guard)
+      return;  // the room was closed while the dialog was open
 
     // if no contacts were selected, close the chat room window
     if(selectedContacts.count() == 0) {
@@ -1111,6 +1137,21 @@ void lmcCore::showChatRoomWindow(lmcChatRoomWindow* chatRoomWindow, bool show, b
 }
 
 void lmcCore::showPublicChatWindow(bool show, bool alert, bool open) {
+  if(pMainWindow->isSingleWindow()) {
+    pPublicChatWindow->updateEmbeddedTitle();
+    if(show) {
+      pMainWindow->showEmbeddedChat(pPublicChatWindow);
+      pMainWindow->restore();
+    } else {
+      if(open) {
+        pMainWindow->showChatIfIdle(pPublicChatWindow);
+        pMainWindow->showForChat();
+      }
+      if(alert)
+        qApp->alert(pMainWindow);
+    }
+    return;
+  }
   if(show) {
     if(pPublicChatWindow->windowState().testFlag(Qt::WindowMinimized))
       pPublicChatWindow->setWindowState(pPublicChatWindow->windowState() & ~Qt::WindowMinimized);
@@ -1151,10 +1192,16 @@ QStringList lmcCore::showSelectContacts(QWidget* parent, uint caps, QStringList*
     }
   }
 
+  //  The dialog is a child of `parent`: if that window is closed while the dialog is
+  //  open, the dialog is destroyed with it, so guard every access after exec().
+  QPointer<lmcUserSelectDialog> dialog(pUserSelectDialog);
   pUserSelectDialog->init(&contactsList);
-  if(pUserSelectDialog->exec())
-    selectedContacts = pUserSelectDialog->selectedContacts;
-  pUserSelectDialog->deleteLater();
+  if(pUserSelectDialog->exec() && dialog)
+    selectedContacts = dialog->selectedContacts;
+  if(dialog)
+    dialog->deleteLater();
+  else
+    pUserSelectDialog = nullptr;
 
   return selectedContacts;
 }

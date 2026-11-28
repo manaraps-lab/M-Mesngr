@@ -27,7 +27,7 @@ have **not** been checked in a running Qt GUI (this build had no QtGui).
 
 ## Single window (default)
 The people list and the one-to-one chat share one window (list on one side, chat pane beside it).
-Chat rooms, the public chat and broadcasts still open as separate windows.
+One-to-one chats, chat rooms and the public chat all open in that pane (broadcast stays a small separate window). The history window has a search box and exports a conversation to a text file.
 To return to the old separate chat windows set `Window/SingleWindow=false` in the settings file.
 Appearance offers Light and Dark only; the first run follows the system colour.
 Languages: Arabic (default) and English.

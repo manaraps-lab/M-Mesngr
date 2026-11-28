@@ -105,6 +105,7 @@ private slots:
   void trayIcon_activated(QSystemTrayIcon::ActivationReason reason);
   void trayMessage_clicked(void);
   void tvUserList_itemActivated(QTreeWidgetItem* pItem, int column);
+  void diagnosticsAction_triggered(void);
   void tvUserList_itemContextMenu(QTreeWidgetItem* pItem, QPoint& pos);
   void tvUserList_itemDragDropped(QTreeWidgetItem* pItem);
   void tvUserList_currentItemChanged(QTreeWidgetItem* pCurrent, QTreeWidgetItem* pPrevious);
@@ -203,6 +204,7 @@ private:
   QAction* onlineAction;
   QAction* updateAction;
   QAction* aboutAction;
+  QAction* diagnosticsAction;
   QAction* trayShowAction;
   QAction* trayStatusAction;
   QAction* trayHistoryAction;

@@ -6,6 +6,7 @@
 #include "core/pathsafety.h"
 #include "core/stdlocation.h"
 #include "messaging.h"
+#include "network/netstreamer.h"
 #include "network/network.h"
 #include <QDirIterator>
 #include <QDir>
@@ -378,6 +379,13 @@ bool lmcMessaging::updateFileTransfer(FileMode fileMode, FileOp fileOp, QString*
             fileList[index].path = filePath;
             pMessage->removeData(XN_FILEPATH);
             pMessage->addData(XN_FILEPATH, filePath);
+            //  An earlier interrupted transfer of the same file left a partial: continue it.
+            pMessage->removeData(XN_FILEOFFSET);
+            if(transFile.hash) {
+              const qint64 offset = FileReceiver::resumableOffset(filePath, transFile.size);
+              if(offset > 0)
+                pMessage->addData(XN_FILEOFFSET, QString::number(offset));
+            }
             pMessage->removeData(XN_FILENAME);
             pMessage->addData(XN_FILENAME, fileName);
             xmlMessage = pMessage->clone();

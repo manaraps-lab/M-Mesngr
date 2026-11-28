@@ -3,6 +3,7 @@
 // Copyright (c) 2026 LAN Messenger.
 #include <QDir>
 #include <QFileInfo>
+#include <QDateTime>
 #include <QDataStream>
 #include <QTcpSocket>
 #include <QTimer>
@@ -219,6 +220,23 @@ void FileSender::sendFile(void) {
     if(digestEnabled)
       digest.reset(new FileDigest());
 
+    //  Resume: hash the part the receiver already holds, then continue after it.
+    if(digestEnabled && startOffset > 0 && startOffset < fileSize) {
+      qint64 left = startOffset;
+      while(left > 0) {
+        qint64 got = file->read(buffer.data(), left < bufferSize ? left : bufferSize);
+        if(got <= 0) {
+          active = false;
+          fail();
+          return;
+        }
+        digest->update(buffer.constData(), got);
+        left -= got;
+      }
+      sentBytes = startOffset;
+      qCInfo(lmcNetTcp(), "File %s: resuming at byte %lld", qPrintable(id), static_cast<long long>(startOffset));
+    }
+
     timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, &FileSender::timer_timeout);
     timer->start(PROGRESS_TIMEOUT);
@@ -310,7 +328,7 @@ void FileReceiver::stop(void) {
     socket->close();
 
   if(deleteFile)
-    QFile::remove(filePath);
+    QFile::remove(writePath.isEmpty() ? filePath : writePath);
 }
 
 void FileReceiver::fail(void) {
@@ -319,7 +337,7 @@ void FileReceiver::fail(void) {
     timer->stop();
   if(file && file->isOpen())
     file->close();
-  QFile::remove(filePath); // no partial or corrupt file left behind
+  QFile::remove(writePath.isEmpty() ? filePath : writePath); // no partial or corrupt file left behind
   socket->close();
   QString data;
   emit progressUpdated(FM_Receive, FO_Error, type, &id, &peerId, &data);
@@ -332,7 +350,10 @@ void FileReceiver::disconnected(void) {
       timer->stop();
     if(file && file->isOpen())
       file->close();
-    QFile::remove(filePath);
+    //  A resumable partial survives a dropped connection (it is verified by SHA-256
+    //  when the transfer is completed later); anything else is removed.
+    if(!(resume && digestEnabled))
+      QFile::remove(writePath.isEmpty() ? filePath : writePath);
     QString data;
     emit progressUpdated(FM_Receive, FO_Error, type, &id, &peerId, &data);
   }
@@ -411,6 +432,10 @@ bool FileReceiver::consume(const char* data, qint64 length) {
   if(file->isOpen())
     file->close();
   if(!digestEnabled) {
+    if(!finalize()) {
+      fail();
+      return false;
+    }
     active = false;
     if(timer)
       timer->stop();
@@ -425,6 +450,10 @@ bool FileReceiver::consume(const char* data, qint64 length) {
     if(expected.size() != 32 || trailer.left(32) != expected) {
       qCWarning(lmcNetTcp(), "File %s from %s failed SHA-256 verification, discarding",
                 qPrintable(id), qPrintable(peerId));
+      fail();
+      return false;
+    }
+    if(!finalize()) {
       fail();
       return false;
     }
@@ -464,14 +493,43 @@ void FileReceiver::receiveFile(void) {
   if(!dir.exists())
     dir.mkpath(dir.absolutePath());
 
-  file = new QFile(filePath, this);
+  writePath = (resume && digestEnabled) ? partialPath(filePath) : filePath;
+  file = new QFile(writePath, this);
 
-  if(file->open(QIODevice::WriteOnly)) {
+  const bool resuming = resume && digestEnabled && resumeOffset > 0 && resumeOffset < fileSize;
+  const bool opened = resuming ? file->open(QIODevice::ReadWrite) : file->open(QIODevice::WriteOnly | QIODevice::Truncate);
+  bool resumeOk = true;
+  if(opened && resuming) {
+    //  The sender skips exactly resumeOffset bytes: the partial must be that long.
+    resumeOk = (file->size() == resumeOffset);
+  }
+  if(opened && resumeOk) {
     buffer.resize(bufferSize);
     sentBytes = 0;
     active = true;
     if(digestEnabled)
       digest.reset(new FileDigest());
+    if(resuming) {
+      //  Re-hash the bytes already on disk so the final SHA-256 covers the whole file.
+      qint64 left = resumeOffset;
+      while(left > 0) {
+        qint64 got = file->read(buffer.data(), left < bufferSize ? left : bufferSize);
+        if(got <= 0) {
+          resumeOk = false;
+          break;
+        }
+        digest->update(buffer.constData(), got);
+        left -= got;
+      }
+      if(resumeOk) {
+        file->seek(resumeOffset);
+        sentBytes = resumeOffset;
+      } else {
+        active = false;
+      }
+    }
+  }
+  if(opened && resumeOk) {
 
     //  Zero-length files carry no content: handled by readyRead via the
     //  trailer (or, without a digest, completed right here).
@@ -479,9 +537,32 @@ void FileReceiver::receiveFile(void) {
     connect(timer, &QTimer::timeout, this, &FileReceiver::timer_timeout);
     timer->start(PROGRESS_TIMEOUT);
   } else {
+    if(opened && file->isOpen())
+      file->close();
     socket->close();
     emit progressUpdated(FM_Receive, FO_Error, type, &id, &peerId, &filePath);
   }
+}
+
+bool FileReceiver::finalize() {
+  if(!(resume && digestEnabled))
+    return true;
+  if(file && file->isOpen())
+    file->close();
+  QFile::remove(filePath);
+  return QFile::rename(writePath, filePath);
+}
+
+qint64 FileReceiver::resumableOffset(const QString& finalPath, qint64 fileSize) {
+  QFileInfo info(partialPath(finalPath));
+  if(!info.exists() || !info.isFile())
+    return 0;
+  if(info.lastModified().daysTo(QDateTime::currentDateTime()) > 7) {
+    QFile::remove(info.absoluteFilePath());  // stale partial
+    return 0;
+  }
+  const qint64 size = info.size();
+  return (size > 0 && size < fileSize) ? size : 0;
 }
 
 

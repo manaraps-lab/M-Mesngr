@@ -2,8 +2,12 @@
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
 #include "chatroomwindow.h"
+#include <QLabel>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
 #include <QToolBar>
 #include <QToolButton>
+#include <QStackedWidget>
 #include <QMenu>
 #include <QAction>
 #include <QFileDialog>
@@ -68,6 +72,47 @@ lmcChatRoomWindow::lmcChatRoomWindow(QWidget* parent)
 }
 
 lmcChatRoomWindow::~lmcChatRoomWindow() {
+}
+
+void lmcChatRoomWindow::setEmbedded(bool embedded) {
+  embeddedMode = embedded;
+  if(!embedded || embeddedHeader)
+    return;
+  QVBoxLayout* box = qobject_cast<QVBoxLayout*>(layout());
+  if(!box)
+    return;
+  embeddedHeader = new QWidget(this);
+  embeddedHeader->setObjectName("chatHeader");
+  embeddedHeader->setFixedHeight(52);
+  embeddedHeader->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+  QHBoxLayout* row = new QHBoxLayout(embeddedHeader);
+  row->setContentsMargins(14, 10, 12, 10);
+  embeddedTitle = new QLabel(windowTitle(), embeddedHeader);
+  embeddedTitle->setObjectName("chatHeaderName");
+  QToolButton* closeBtn = new QToolButton(embeddedHeader);
+  closeBtn->setObjectName("chatCloseBtn");
+  closeBtn->setText(QStringLiteral("\u2715"));
+  closeBtn->setToolTip(tr("Close chat"));
+  closeBtn->setCursor(Qt::PointingHandCursor);
+  closeBtn->setAutoRaise(true);
+  connect(closeBtn, &QToolButton::clicked, this, [this]() {
+    if(groupMode) {
+      this->close();
+      return;
+    }
+    //  The public chat lives as long as the application: just leave it.
+    if(QStackedWidget* st = qobject_cast<QStackedWidget*>(parentWidget()))
+      st->setCurrentIndex(0);
+    hide();
+  });
+  row->addWidget(embeddedTitle, 1);
+  row->addWidget(closeBtn);
+  box->insertWidget(0, embeddedHeader, 0);
+}
+
+void lmcChatRoomWindow::updateEmbeddedTitle() {
+  if(embeddedTitle)
+    embeddedTitle->setText(windowTitle());
 }
 
 void lmcChatRoomWindow::init(User* pLocalUser, bool connected, QString thread) {
@@ -422,12 +467,12 @@ bool lmcChatRoomWindow::eventFilter(QObject* pObject, QEvent* pEvent) {
         // So we insert a new line manually
         if(keyMod)
           ui.txtMessage->insertPlainText("\n");
-      } else if(pKeyEvent->key() == Qt::Key_Escape) {
+      } else if(pKeyEvent->key() == Qt::Key_Escape && !embeddedMode) {
         close();
         return true;
       }
     } else {
-      if(pKeyEvent->key() == Qt::Key_Escape) {
+      if(pKeyEvent->key() == Qt::Key_Escape && !embeddedMode) {
         close();
         return true;
       }

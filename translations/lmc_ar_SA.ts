@@ -991,6 +991,10 @@
 <context>
     <name>lmcChatWindow</name>
     <message>
+        <source>Send the pasted image to %1?</source>
+        <translation>هل تريد إرسال الصورة الملصقة إلى %1؟</translation>
+    </message>
+    <message>
         <source>Close chat</source>
         <translation>إغلاق المحادثة</translation>
     </message>
@@ -1160,12 +1164,56 @@ File may not exist, or may not be compatible with this version of %2.</source>
 <context>
     <name>lmcHistoryWindow</name>
     <message>
+        <source>The file could not be written.</source>
+        <translation>تعذّرت كتابة الملف.</translation>
+    </message>
+    <message>
+        <source>Text files (*.txt)</source>
+        <translation>ملفات نصية (*.txt)</translation>
+    </message>
+    <message>
+        <source>Export conversation</source>
+        <translation>تصدير المحادثة</translation>
+    </message>
+    <message>
+        <source>Search conversations...</source>
+        <translation>ابحث في المحادثات...</translation>
+    </message>
+    <message>
         <source>Message History</source>
         <translation>تأريخ الرسائل</translation>
     </message>
 </context>
 <context>
     <name>lmcMainWindow</name>
+    <message>
+        <source>Save Diagnostics Report...</source>
+        <translation>حفظ تقرير التشخيص...</translation>
+    </message>
+    <message>
+        <source>Text files (*.txt)</source>
+        <translation>ملفات نصية (*.txt)</translation>
+    </message>
+    <message>
+        <source>The file could not be written.</source>
+        <translation>تعذّرت كتابة الملف.</translation>
+    </message>
+    <message>
+        <source>The report was saved. It contains no messages or file names, but it lists your network addresses: read it before you send it.</source>
+        <translation>حُفظ التقرير. لا يحتوي على رسائل ولا أسماء ملفات، لكنه يذكر عناوين شبكتك: اقرأه قبل إرساله.</translation>
+    </message>
+    <message>
+        <source>Mute notifications</source>
+        <translation>كتم الإشعارات</translation>
+    </message>
+    <message>
+        <source>Unmute notifications</source>
+        <translation>إلغاء كتم الإشعارات</translation>
+    </message>
+    <message>
+        <source>%1 wants to send you a file</source>
+        <translation>%1 يريد إرسال ملف إليك</translation>
+    </message>
     <message>
         <source>Select a person from the list to start chatting</source>
         <translation>اختر شخصاً من القائمة لبدء المحادثة</translation>
@@ -1533,8 +1581,8 @@ File may not exist, or may not be compatible with this version of %2.</source>
         <translation>مدمج</translation>
     </message>
     <message>
-        <source>MANARA Messenger is a free, open-source instant messaging app for Windows, macOS and Linux. Chat and transfer files over your local network without a central server or internet connection.</source>
-        <translation>MANARA Messenger تطبيق مراسلة فورية مجاني ومفتوح المصدر لأنظمة Windows وmacOS وLinux. تحادث وانقل الملفات عبر شبكتك المحلية دون خادم مركزي أو اتصال بالإنترنت.</translation>
+        <source>MANARA Messenger is a messenger for your local network (Windows 10/11). Chat and send files to people on the same network, with no central server and no internet connection. Open source (GPL-3.0), based on LAN Messenger.</source>
+        <translation>MANARA Messenger مراسل للشبكة المحلية على Windows 10/11: تحادث وأرسل الملفات إلى من هم على الشبكة نفسها، دون خادم مركزي ودون حاجة إلى الإنترنت. برنامج مفتوح المصدر (GPL-3.0) مبني على LAN Messenger.</translation>
     </message>
 </context>
 <context>

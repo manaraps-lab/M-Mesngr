@@ -66,7 +66,8 @@ enum ItemDataRole {
   AvatarRole,                //	Avatar image of the User
   SubtextRole,               //	Subtext to be displayed on the item
   CapsRole,                  //  The capabilities of the user
-  UnreadRole                 //  Number of unread incoming items (messages / file offers)
+  UnreadRole,                //  Number of unread incoming items (messages / file offers)
+  MutedRole                  //  True when notifications for the user are muted
 };
 
 //	font size definitions

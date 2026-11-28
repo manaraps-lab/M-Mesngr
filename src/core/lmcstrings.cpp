@@ -37,10 +37,10 @@ const QString lmcStrings::appName(void) {
 
 const QString lmcStrings::appDesc(void) {
   if(m_appDesc.isEmpty())
-    m_appDesc = tr("MANARA Messenger is a free, open-source instant messaging app "
-                   "for Windows, macOS and Linux. "
-                   "Chat and transfer files over your local network without "
-                   "a central server or internet connection.");
+    m_appDesc = tr("MANARA Messenger is a messenger for your local network (Windows 10/11). "
+                   "Chat and send files to people on the same network, with no "
+                   "central server and no internet connection. Open source "
+                   "(GPL-3.0), based on LAN Messenger.");
   return m_appDesc;
 }
 

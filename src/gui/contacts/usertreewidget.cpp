@@ -264,7 +264,7 @@ void lmcUserTreeWidgetDelegate::paint(QPainter* painter, const QStyleOptionViewI
       painter->save();
       painter->setOpacity(1.0);
       painter->setPen(Qt::NoPen);
-      painter->setBrush(QColor(0xE8, 0x59, 0x0C));
+      painter->setBrush(pItem->data(0, MutedRole).toBool() ? QColor(0x8A, 0x94, 0xAD) : QColor(0xE8, 0x59, 0x0C));
       painter->drawRoundedRect(badge, 10, 10);
       QFont bf = painter->font();
       bf.setBold(true);

@@ -8,6 +8,18 @@
 #include <QScreen>
 #include <QTreeWidgetItem>
 #include <QKeyEvent>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QSplitter>
+#include <QFileDialog>
+#include <QMessageBox>
+#include <QTextStream>
+#include <QFile>
+#include <QRegularExpression>
+#include <QStringConverter>
+#include <QDateTime>
 #include "core/lmccategories.h"
 #include "core/definitions.h"
 #include "core/settings.h"
@@ -25,6 +37,34 @@ lmcHistoryWindow::lmcHistoryWindow(QWidget* parent, Qt::WindowFlags flags)
 
   pMessageLog = new ChatMessageView(ui.fraMessageLog);
   ui.logLayout->addWidget(pMessageLog);
+
+  //  MANARA card list: search box on top, no table header, two-line rows.
+  {
+    QWidget* left = new QWidget(this);
+    left->setObjectName("historyListPane");
+    QVBoxLayout* lv = new QVBoxLayout(left);
+    lv->setContentsMargins(8, 8, 8, 8);
+    lv->setSpacing(8);
+    txtSearch = new QLineEdit(left);
+    txtSearch->setObjectName("txtHistorySearch");
+    txtSearch->setClearButtonEnabled(true);
+    lv->addWidget(txtSearch);
+    ui.tvMsgList->setObjectName("historyList");
+    ui.tvMsgList->setHeaderHidden(true);
+    ui.tvMsgList->setColumnHidden(1, true);
+    ui.tvMsgList->setAlternatingRowColors(false);
+    ui.tvMsgList->setRootIsDecorated(false);
+    ui.tvMsgList->setFrameShape(QFrame::NoFrame);
+    ui.tvMsgList->setUniformRowHeights(true);
+    lv->addWidget(ui.tvMsgList, 1);
+    ui.splitter->insertWidget(0, left);
+    connect(txtSearch, &QLineEdit::textChanged, this, &lmcHistoryWindow::applyFilter);
+
+    btnExport = new QPushButton(this);
+    btnExport->setObjectName("btnHistoryExport");
+    ui.horizontalLayout->insertWidget(1, btnExport);
+    connect(btnExport, &QAbstractButton::clicked, this, &lmcHistoryWindow::btnExport_clicked);
+  }
 
   //	List takes ~1/3, log the rest; style/DPI agnostic.
   ui.splitter->setStretchFactor(0, 1);
@@ -62,9 +102,14 @@ void lmcHistoryWindow::init(void) {
   pMessageLog->localId = ChatMessageView::historyLocalId();
   pMessageLog->initChat();
   restoreGeometry(pSettings->value(IDS_WINDOWHISTORY).toByteArray());
-  ui.splitter->restoreState(pSettings->value(IDS_SPLITTERHISTORY).toByteArray());
   //	Forget pre-native handleWidth from saved state; follow the style.
   ui.splitter->setHandleWidth(-1);
+  {
+    //  Fixed, never collapsed: old saved splitter states could hide the log.
+    ui.fraMessageLog->setVisible(true);
+    ui.splitter->setChildrenCollapsible(false);
+    ui.splitter->setSizes(QList<int>() << 260 << 440);
+  }
   setUIText();
 
   displayList();
@@ -155,6 +200,60 @@ void lmcHistoryWindow::setUIText(void) {
   ui.retranslateUi(this);
 
   setWindowTitle(tr("Message History"));
+  if(txtSearch)
+    txtSearch->setPlaceholderText(tr("Search conversations..."));
+  if(btnExport)
+    btnExport->setText(tr("Export conversation"));
+}
+
+void lmcHistoryWindow::applyFilter(void) {
+  const QString q = txtSearch->text().trimmed();
+  QTreeWidgetItem* firstVisible = nullptr;
+  for(int i = 0; i < ui.tvMsgList->topLevelItemCount(); i++) {
+    QTreeWidgetItem* it = ui.tvMsgList->topLevelItem(i);
+    bool match = q.isEmpty() || it->data(0, Qt::UserRole + 50).toString().contains(q, Qt::CaseInsensitive);
+    if(!match && q.length() >= 2) {
+      const qint64 sid = it->data(0, DataRole).toLongLong();
+      const QList<StoredMessage> rows = HistoryStore::instance()->messagesForSession(sid);
+      for(const StoredMessage& r : rows) {
+        if(r.body.contains(q, Qt::CaseInsensitive)) {
+          match = true;
+          break;
+        }
+      }
+    }
+    it->setHidden(!match);
+    if(match && !firstVisible)
+      firstVisible = it;
+  }
+  if(firstVisible && (!ui.tvMsgList->currentItem() || ui.tvMsgList->currentItem()->isHidden()))
+    ui.tvMsgList->setCurrentItem(firstVisible);
+}
+
+void lmcHistoryWindow::btnExport_clicked(void) {
+  QTreeWidgetItem* cur = ui.tvMsgList->currentItem();
+  if(!cur)
+    return;
+  QString base = cur->data(0, Qt::UserRole + 50).toString();
+  base.replace(QRegularExpression("[\\\\/:*?\"<>|]"), "_");
+  const QString path = QFileDialog::getSaveFileName(this, tr("Export conversation"),
+                                                    base + ".txt", tr("Text files (*.txt)"));
+  if(path.isEmpty())
+    return;
+  QFile f(path);
+  if(!f.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
+    QMessageBox::warning(this, windowTitle(), tr("The file could not be written."));
+    return;
+  }
+  QTextStream out(&f);
+  out.setEncoding(QStringConverter::Utf8);
+  out.setGenerateByteOrderMark(true);
+  const qint64 sid = cur->data(0, DataRole).toLongLong();
+  const QList<StoredMessage> rows = HistoryStore::instance()->messagesForSession(sid);
+  for(const StoredMessage& r : rows) {
+    const QString when = r.createdAt > 0 ? QDateTime::fromMSecsSinceEpoch(r.createdAt).toString("yyyy-MM-dd hh:mm") : QString();
+    out << "[" << when << "] " << r.senderName << ": " << r.body << "\n";
+  }
 }
 
 void lmcHistoryWindow::displayList(void) {
@@ -170,11 +269,13 @@ void lmcHistoryWindow::displayList(void) {
   QTreeWidgetItem* toSelect = nullptr;
   for(int index = 0; index < msgList.count(); index++) {
     lmcHistoryTreeWidgetItem* pItem = new lmcHistoryTreeWidgetItem();
-    pItem->setText(0, msgList[index].name);
+    pItem->setText(0, msgList[index].name + "\n" +
+                         QLocale::system().toString(msgList[index].closedAt, QLocale::ShortFormat));
+    pItem->setData(0, Qt::UserRole + 50, msgList[index].name);
     pItem->setText(1, QLocale::system().toString(msgList[index].closedAt, QLocale::ShortFormat));
     pItem->setData(0, DataRole, msgList[index].id);
     pItem->setData(1, DataRole, msgList[index].closedAt);
-    pItem->setSizeHint(0, QSize(0, 20));
+    pItem->setSizeHint(0, QSize(0, 54));
     ui.tvMsgList->addTopLevelItem(pItem);
     if(msgList[index].id == selectedId)
       toSelect = pItem;
@@ -182,6 +283,8 @@ void lmcHistoryWindow::displayList(void) {
 
   ui.tvMsgList->sortByColumn(1, Qt::DescendingOrder);
 
+  if(txtSearch && !txtSearch->text().isEmpty())
+    applyFilter();
   if(toSelect)
     ui.tvMsgList->setCurrentItem(toSelect);
   else if(ui.tvMsgList->topLevelItemCount() > 0)

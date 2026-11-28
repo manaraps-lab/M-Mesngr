@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QWidget>
+#include <QLabel>
 #include <QString>
 #include <QHash>
 #include <QColor>
@@ -30,6 +31,9 @@ class lmcChatRoomWindow : public QWidget {
   Q_OBJECT
 
 public:
+  //  Embedded in the main window: shows a header with the title and a close button.
+  void setEmbedded(bool embedded);
+  void updateEmbeddedTitle();
   explicit lmcChatRoomWindow(QWidget* parent = 0);
   ~lmcChatRoomWindow();
 
@@ -73,6 +77,9 @@ private slots:
   void tvUserList_itemContextMenu(QTreeWidgetItem* pItem, QPoint& pos);
 
 private:
+  QWidget* embeddedHeader = nullptr;
+  QLabel* embeddedTitle = nullptr;
+  bool embeddedMode = false;
   void createUserMenu(void);
   void createEmojiMenu(void);
   void createToolBar(void);

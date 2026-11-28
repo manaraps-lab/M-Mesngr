@@ -2,6 +2,10 @@
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
 #include "mainwindow.h"
+#include "core/mute.h"
+#include "core/diagnostics.h"
+#include <QFileDialog>
+#include <QMessageBox>
 #include <QStackedWidget>
 #include <QSplitter>
 #include <QDesktopServices>
@@ -227,8 +231,10 @@ void lmcMainWindow::noteIncoming(const QString& userId, QWidget* chat, bool isFi
   const bool seen = chatStack->currentWidget() == chat && isActiveWindow() && !isMinimized() && !isHidden();
   if(seen)
     return;
+  if(QTreeWidgetItem* mi = getUserItem(const_cast<QString*>(&userId)))
+    mi->setData(0, MutedRole, Mute::isMuted(userId));
   setUnread(userId, unreadOf(userId) + 1);
-  if(isFile && !isActiveWindow()) {
+  if(isFile && !isActiveWindow() && !Mute::isMuted(userId)) {
     QTreeWidgetItem* item = getUserItem(const_cast<QString*>(&userId));
     const QString who = item ? item->text(0) : userId;
     showTrayMessage(TM_Transfer, tr("%1 wants to send you a file").arg(who));
@@ -583,6 +589,19 @@ void lmcMainWindow::traySettingsAction_triggered(void) {
   emit showSettings();
 }
 
+void lmcMainWindow::diagnosticsAction_triggered(void) {
+  const QString path = QFileDialog::getSaveFileName(this, tr("Save Diagnostics Report..."),
+                                                    QStringLiteral("MANARA-diagnostics.txt"), tr("Text files (*.txt)"));
+  if(path.isEmpty())
+    return;
+  if(Diagnostics::save(path))
+    QMessageBox::information(this, windowTitle(),
+                             tr("The report was saved. It contains no messages or file names, but it lists your network "
+                                "addresses: read it before you send it."));
+  else
+    QMessageBox::warning(this, windowTitle(), tr("The file could not be written."));
+}
+
 void lmcMainWindow::trayAboutAction_triggered(void) {
   emit showAbout();
 }
@@ -706,7 +725,21 @@ void lmcMainWindow::tvUserList_itemContextMenu(QTreeWidgetItem* pItem, QPoint& p
     pUserMenu->actions()[1]->setEnabled(fileCap);
     bool folderCap = ((pItem->data(0, CapsRole).toUInt() & UC_Folder) == UC_Folder);
     pUserMenu->actions()[2]->setEnabled(folderCap);
-    pUserMenu->exec(pos);
+
+    const QString userId = pItem->data(0, IdRole).toString();
+    const bool muted = Mute::isMuted(userId);
+    QAction* muteSep = pUserMenu->addSeparator();
+    QAction* muteAction = pUserMenu->addAction(muted ? tr("Unmute notifications") : tr("Mute notifications"));
+    QAction* chosen = pUserMenu->exec(pos);
+    if(chosen == muteAction) {
+      Mute::setMuted(userId, !muted);
+      pItem->setData(0, MutedRole, !muted);
+      ui.tvUserList->viewport()->update();
+    }
+    pUserMenu->removeAction(muteAction);
+    pUserMenu->removeAction(muteSep);
+    delete muteAction;
+    delete muteSep;
   }
 }
 
@@ -991,6 +1024,8 @@ void lmcMainWindow::createMainMenu(void) {
   updateAction = ActionHelper::createAction(pHelpMenu, "Check for &Updates", this,
                                             &lmcMainWindow::updateAction_triggered);
   updateAction->setVisible(false);  // no update server for this product (see updatewindow.cpp)
+  diagnosticsAction = ActionHelper::createAction(pHelpMenu, "Save &Diagnostics Report...", this,
+                                                 &lmcMainWindow::diagnosticsAction_triggered);
   aboutAction = ActionHelper::createAction(pHelpMenu, "&About", this, &lmcMainWindow::trayAboutAction_triggered,
                                            QIcon(QPixmap(IDR_INFO, "PNG")));
 
@@ -1181,6 +1216,7 @@ void lmcMainWindow::setUIText(void) {
   onlineAction->setText(text.arg(lmcStrings::appName()));
   updateAction->setText(tr("Check for &Updates..."));
   aboutAction->setText(tr("&About"));
+  diagnosticsAction->setText(tr("Save Diagnostics Report..."));
   text = tr("&Show %1");
   trayShowAction->setText(text.arg(lmcStrings::appName()));
   trayStatusAction->setText(tr("&Change Status"));

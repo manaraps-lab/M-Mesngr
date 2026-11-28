@@ -4,6 +4,12 @@
 #include "chatwindow.h"
 #include <QToolBar>
 #include <QToolButton>
+#include "core/mute.h"
+#include <QImage>
+#include <QStandardPaths>
+#include <QMessageBox>
+#include <QGuiApplication>
+#include <QClipboard>
 #include <QMenu>
 #include <QAction>
 #include <QFileDialog>
@@ -152,7 +158,39 @@ void lmcChatWindow::createHeader(User* pRemoteUser) {
   box->insertWidget(0, bar);
 }
 
+//  Ctrl+V with an image (or copied files) on the clipboard: offer to send it as a file.
+bool lmcChatWindow::pasteIntoChat() {
+  const QMimeData* md = QGuiApplication::clipboard()->mimeData();
+  if(!md)
+    return false;
+  uint caps = peerCaps.value(peerId);
+  if((caps & UC_File) != UC_File)
+    return false;
+  if(md->hasUrls() && !md->hasText()) {
+    handleFileDrop(md);
+    return true;
+  }
+  if(md->hasImage() && !md->hasText() && !md->hasHtml()) {
+    QImage img = qvariant_cast<QImage>(md->imageData());
+    if(img.isNull())
+      return false;
+    if(QMessageBox::question(this, windowTitle(), tr("Send the pasted image to %1?").arg(peerNames.value(peerId))) !=
+       QMessageBox::Yes)
+      return true;
+    QDir dir(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
+    QString path = dir.filePath("MANARA-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".png");
+    if(!img.save(path, "PNG"))
+      return true;
+    QMimeData tmp;
+    tmp.setUrls(QList<QUrl>() << QUrl::fromLocalFile(path));
+    handleFileDrop(&tmp);
+    return true;
+  }
+  return false;
+}
+
 void lmcChatWindow::setEmbedded(bool embedded) {
+  embeddedMode = embedded;
   if(btnCloseChat)
     btnCloseChat->setVisible(embedded);
 }
@@ -299,7 +337,8 @@ void lmcChatWindow::receiveMessage(MessageType type, QString* lpszUserId, XmlMes
   case MT_Message:
     appendMessageLog(type, pLogId, &senderName, pMessage);
     if(isHidden() || !isActiveWindow()) {
-      pSoundPlayer->play(SE_NewMessage);
+      if(!Mute::isMuted(peerId))
+        pSoundPlayer->play(SE_NewMessage);
       title = tr("%1 says...");
       setWindowTitle(title.arg(senderName));
     }
@@ -355,7 +394,8 @@ void lmcChatWindow::receiveMessage(MessageType type, QString* lpszUserId, XmlMes
       //	a file request has been received
       appendMessageLog(type, pLogId, &senderName, pMessage);
       if(pMessage->data(XN_MODE) == FileModeNames[FM_Receive] && (isHidden() || !isActiveWindow())) {
-        pSoundPlayer->play(SE_NewFile);
+        if(!Mute::isMuted(peerId))
+          pSoundPlayer->play(SE_NewFile);
         if(type == MT_File)
           title = tr("%1 sends a file...");
         else
@@ -449,13 +489,18 @@ bool lmcChatWindow::eventFilter(QObject* pObject, QEvent* pEvent) {
         if(keyMod)
           ui.txtMessage->insertPlainText("\n");
       } else if(pKeyEvent->key() == Qt::Key_Escape) {
-        close();
-        return true;
+        if(!embeddedMode) {
+          close();
+          return true;
+        }
+      } else if(pKeyEvent->matches(QKeySequence::Paste)) {
+        if(pasteIntoChat())
+          return true;
       }
       keyStroke++;
       setChatState(CS_Composing);
     } else {
-      if(pKeyEvent->key() == Qt::Key_Escape) {
+      if(pKeyEvent->key() == Qt::Key_Escape && !embeddedMode) {
         close();
         return true;
       }
