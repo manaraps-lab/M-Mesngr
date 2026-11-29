@@ -180,6 +180,10 @@ private:
   void updateUser(MessageType type, QString szUserId, QString szUserData);
   void removeUser(QString szUserId);
   bool addReceivedMsg(qint64 msgId, QString userId);
+  struct QueuedMsg { qint64 msgId; QDateTime queued; XmlMessage message; };
+  QMap<QString, QList<QueuedMsg> > offlineQueue;
+  void queueOffline(qint64 msgId, const QString& userId, XmlMessage* pMessage);
+  void flushOffline(const QString& userId);
   void addPendingMsg(qint64 msgId, MessageType type, QString* lpszUserId, XmlMessage* pMessage);
   void removePendingMsg(qint64);
   void removeAllPendingMsg(QString* lpszUserId);

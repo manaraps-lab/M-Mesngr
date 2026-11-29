@@ -386,6 +386,7 @@ bool lmcMessaging::addUser(QString szUserId, QString szVersion, QString szAddres
   }
 
   emit messageReceived(MT_Announce, &szUserId, NULL);
+  flushOffline(szUserId);
   return true;
 }
 
@@ -464,6 +465,33 @@ bool lmcMessaging::addReceivedMsg(qint64 msgId, QString userId) {
 
   receivedList.append(received);
   return true;
+}
+
+void lmcMessaging::queueOffline(qint64 msgId, const QString& userId, XmlMessage* pMessage) {
+  const int kMaxQueued = 50;
+  QList<QueuedMsg>& q = offlineQueue[userId];
+  if(q.count() >= kMaxQueued)
+    q.removeFirst();
+  QueuedMsg item;
+  item.msgId = msgId;
+  item.queued = QDateTime::currentDateTime();
+  if(pMessage)
+    item.message = pMessage->clone();
+  q.append(item);
+  qCInfo(lmcMsg(), "User %s offline, message %lld queued (%d waiting)", qPrintable(userId), msgId, (int)q.count());
+}
+
+void lmcMessaging::flushOffline(const QString& userId) {
+  if(!offlineQueue.contains(userId))
+    return;
+  QList<QueuedMsg> q = offlineQueue.take(userId);
+  QDateTime now = QDateTime::currentDateTime();
+  QString id = userId;
+  for(int i = 0; i < q.count(); i++) {
+    if(q[i].queued.secsTo(now) > 24 * 3600)
+      continue;
+    prepareMessage(MT_Message, q[i].msgId, false, &id, &q[i].message);
+  }
 }
 
 void lmcMessaging::addPendingMsg(qint64 msgId, MessageType type, QString* lpszUserId, XmlMessage* pMessage) {

@@ -947,9 +947,10 @@ void lmcMainWindow::createSearchAndEmptyState(void) {
   lblEmpty->setAlignment(Qt::AlignCenter);
   lblEmpty->setWordWrap(true);
   lblEmpty->setTextFormat(Qt::RichText);
-  lblEmpty->setText(QStringLiteral("<p style='font-size:15pt;font-weight:600'>%1</p><p>%2</p>")
+  lblEmpty->setText(QStringLiteral("<p style='font-size:15pt;font-weight:600'>%1</p><p>%2</p><p style='font-size:9pt'>%3</p>")
                         .arg(tr("No one is online yet").toHtmlEscaped(),
-                             tr("People on your network appear here automatically.").toHtmlEscaped()));
+                             tr("People on your network appear here automatically.").toHtmlEscaped(),
+                             tr("Searching all networks. It can take a few minutes across separate networks. If nobody appears, make sure MANARA is running on the other device, then open the diagnostics report from the menu.").toHtmlEscaped()));
   box->insertWidget(treeIndex + 2, lblEmpty, 1);
   box->removeWidget(ui.wgtToolBar);
   box->addWidget(ui.wgtToolBar);

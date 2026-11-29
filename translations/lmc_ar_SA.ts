@@ -1251,6 +1251,10 @@ File may not exist, or may not be compatible with this version of %2.</source>
         <translation>لا أحد متصل حاليًا</translation>
     </message>
     <message>
+        <source>Searching all networks. It can take a few minutes across separate networks. If nobody appears, make sure MANARA is running on the other device, then open the diagnostics report from the menu.</source>
+        <translation>نبحث في كل الشبكات تلقائياً، وقد يستغرق ذلك بضع دقائق بين الشبكات المنفصلة. إن لم يظهر أحد فتأكد أن MANARA يعمل على الجهاز الآخر، ثم افتح تقرير التشخيص من القائمة.</translation>
+    </message>
+    <message>
         <source>People on your network appear here automatically.</source>
         <translation>سيظهر المتصلون على شبكتك هنا تلقائيًا.</translation>
     </message>

@@ -198,7 +198,8 @@ void lmcMessaging::prepareMessage(MessageType type, qint64 msgId, bool retry, QS
     break;
   case MT_Message:
     if(!receiver) {
-      emit messageReceived(MT_Failed, lpszUserId, pMessage);
+      //	peer not visible right now: keep the message and deliver it when it reappears
+      queueOffline(msgId, *lpszUserId, pMessage);
       break;
     }
     //	add message to pending list
