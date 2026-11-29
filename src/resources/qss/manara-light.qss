@@ -73,7 +73,7 @@ QLineEdit { placeholder-text-color: #8A94AD; }
 /* ---- MANARA header, search, empty state ---- */
 QWidget#brandBar { background: transparent; }
 QLabel#brandName { color: #0F1A3A; font-size: 13pt; font-weight: 800; letter-spacing: 1px; }
-QLabel#brandSub { color: #F28C28; font-size: 10pt; font-weight: 600; }
+QLabel#brandSub { color: #F97316; font-size: 10pt; font-weight: 600; }
 QLineEdit#txtSearch { background: #FFFFFF; border: 1px solid #E3E8F1; border-radius: 14px; padding: 6px 12px; color: #0F1A3A; }
 QLineEdit#txtSearch:focus { border-color: #1E4FC2; }
 QLabel#lblEmpty { color: #6B7794; background: #FFFFFF; border: 1px solid #E3E8F1; border-radius: 12px; padding: 24px; }
@@ -92,7 +92,7 @@ QLabel#chatHeaderNote { color: #6B7794; font-size: 9pt; }
 QLabel#welcomeTitle { color: #0F1A3A; font-size: 15pt; font-weight: 800; }
 QLabel#welcomeNotes { color: #6B7794; font-size: 9pt; }
 QPushButton#btnWelcomeStart { background: #1E4FC2; color: #FFFFFF; border: none; border-radius: 12px; padding: 9px 18px; font-weight: 700; }
-QPushButton#btnWelcomeStart:hover { background: #F28C28; }
+QPushButton#btnWelcomeStart:hover { background: #F97316; }
 
 QWidget#wgtToolBar QToolBar { padding: 0 10px; border: none; }
 
@@ -112,7 +112,7 @@ QTabWidget::pane { border: 1px solid #E3E8F1; border-radius: 10px; background: #
 QTabBar::tab { background: transparent; color: #5B6785; padding: 7px 14px; border-radius: 10px; margin: 2px; }
 QTabBar::tab:selected { background: #EAF1FD; color: #0F1A3A; }
 QProgressBar { background: #E3E8F1; border: none; border-radius: 6px; text-align: center; color: #0F1A3A; min-height: 12px; }
-QProgressBar::chunk { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #E8590C, stop:1 #FF8A3D); border-radius: 6px; }
+QProgressBar::chunk { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #F97316, stop:1 #FF8A3D); border-radius: 6px; }
 QCheckBox::indicator, QRadioButton::indicator { width: 16px; height: 16px; border: 1.5px solid #D9E0EE; background: #FFFFFF; }
 QCheckBox::indicator { border-radius: 5px; }
 QRadioButton::indicator { border-radius: 9px; }
@@ -129,4 +129,32 @@ QWidget#chatPlaceholder { background: #F5F7FB; }
 QLabel#chatPlaceholderText { color: #5B6785; font-size: 15px; }
 QSplitter::handle { background: #E3E8F1; }
 QToolButton#chatCloseBtn { color: #5B6785; border: none; border-radius: 14px; min-width: 28px; min-height: 28px; font-size: 14px; }
-QToolButton#chatCloseBtn:hover { background: #EAF1FD; color: #E8590C; }
+QToolButton#chatCloseBtn:hover { background: #EAF1FD; color: #F97316; }
+
+/* ---- MANARA blue sidebar (v2 look): blue people panel, white chat pane, orange accents ---- */
+QWidget#wgtSidebar { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #1A5ACB, stop:1 #1450B2); }
+QWidget#wgtSidebar QWidget#brandBar { background: transparent; }
+QWidget#wgtSidebar QLabel#brandName { color: #FFFFFF; }
+QWidget#wgtSidebar QLabel#brandSub { color: #FF9A4D; }
+QWidget#wgtSidebar QToolButton#btnMainMenu { color: #FFFFFF; }
+QWidget#wgtSidebar QToolButton#btnMainMenu:hover { background: rgba(255,255,255,0.16); border-radius: 10px; }
+QWidget#wgtSidebar QLineEdit#txtSearch { background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28); border-radius: 14px; padding: 7px 14px; color: #FFFFFF; placeholder-text-color: #C9D8FF; selection-background-color: #F97316; }
+QWidget#wgtSidebar QLineEdit#txtSearch:focus { border-color: #FF9A4D; }
+QWidget#wgtSidebar QTreeWidget#tvUserList { background: transparent; border: none; alternate-background-color: transparent; }
+QWidget#wgtSidebar QLabel#lblEmpty { background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28); color: #E6EEFF; }
+QWidget#wgtSidebar QFrame#frame { background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28); border-radius: 14px; }
+QWidget#wgtSidebar QLabel#lblUserName { color: #FFFFFF; }
+QWidget#wgtSidebar QLabel#lblStatus { color: #C9D8FF; }
+QWidget#wgtSidebar QLineEdit#txtNote { color: #E6EEFF; }
+QWidget#wgtSidebar QLineEdit#txtNote:hover, QWidget#wgtSidebar QLineEdit#txtNote:focus { background: rgba(255,255,255,0.16); border-color: rgba(255,255,255,0.28); color: #FFFFFF; }
+QWidget#wgtSidebar QWidget#wgtToolBar { background: #F2F6FF; border-top: none; }
+QWidget#wgtSidebar QWidget#wgtToolBar QToolButton { color: #1B2F6B; }
+QWidget#wgtSidebar QWidget#wgtToolBar QToolButton:hover { background: #FFFFFF; color: #F07A1A; border-color: transparent; }
+QWidget#wgtSidebar QWidget#wgtToolBar QToolButton:disabled { color: #8FA0CC; }
+QWidget#wgtSidebar QScrollBar::handle:vertical { background: rgba(255,255,255,0.28); }
+QWidget#chatStack, QStackedWidget#chatStack { background: #FFFFFF; }
+QWidget#chatHeader { background: #FFFFFF; border-bottom: 1px solid #E3E8F1; }
+QSplitter#mainSplitter::handle { background: #FFFFFF; }
+QTextEdit#txtMessage { border-radius: 16px; padding: 8px 12px; }
+QTextEdit#txtMessage:focus { border-color: #F97316; }
+QProgressBar::chunk { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #F97316, stop:1 #FF9440); }

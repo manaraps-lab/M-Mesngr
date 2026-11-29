@@ -9,11 +9,14 @@
 #include <QList>
 #include <QHostAddress>
 #include <QNetworkInterface>
+#include <QSet>
+#include "core/discoveryranges.h"
 
 struct DatagramHeader;
 class lmcSettings;
 class lmcCrypto;
 class QUdpSocket;
+class QTimer;
 class QNetworkAddressEntry;
 
 class lmcUdpNetwork : public QObject {
@@ -34,6 +37,9 @@ public:
   void setMulticastInterface(const QNetworkInterface& networkInterface);
   void setIPAddress(const QString& szAddress, const QString& szSubnet);
 
+  QStringList learnedSubnets(void) const;
+  int scanQueueSize(void) const;
+
   bool isConnected;
   bool canReceive;
 
@@ -43,6 +49,8 @@ signals:
 
 private slots:
   void processPendingDatagrams(void);
+  void scanTick(void);
+  void rescan(void);
 
 private:
   void sendDatagram(QHostAddress remoteAddress, QByteArray& baDatagram);
@@ -50,6 +58,8 @@ private:
   void parseDatagram(QString* lpszAddress, QByteArray& baDatagram);
   void setDefaultBroadcast(void);
   void addDiscoveryTargets(void);
+  void startScan(bool wide);
+  void learnSender(const QHostAddress& from);
 
   lmcSettings* pSettings;
   QUdpSocket* pUdpReceiver;
@@ -65,4 +75,14 @@ private:
   QHostAddress subnetMask;
   QList<QHostAddress> broadcastList;
   QHostAddress defBroadcast;
+
+  //  zero-configuration scan of private ranges (unicast, throttled)
+  QTimer* scanTimer;
+  QTimer* rescanTimer;
+  QByteArray lastDatagram;
+  QList<DiscoveryRanges::Range> scanPlan;
+  int scanRange;
+  quint32 scanNext;
+  int rescanCount;
+  QList<quint32> learnedNets;
 };

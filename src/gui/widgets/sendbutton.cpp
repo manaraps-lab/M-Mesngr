@@ -23,37 +23,14 @@ lmcSendButton::lmcSendButton(QWidget* parent)
 }
 
 void lmcSendButton::updateStyleSheet(void) {
-  const QString innerNone = (layoutDirection() == Qt::RightToLeft) ? QStringLiteral("border-right: none;")
-                                                                   : QStringLiteral("border-left: none;");
-  setStyleSheet(
-    QStringLiteral(
-      "QToolButton {"
-      "border: 1px solid palette(mid);"
-      "%1"
-      "border-radius: 0px;"
-      "padding: 3px 4px;"
-      "background-color: transparent;"
-      "}"
-      "QToolButton:hover {"
-      "border: 1px solid palette(highlight);"
-      "%1"
-      "border-radius: 0px;"
-      "background-color: palette(button);"
-      "}"
-      "QToolButton:pressed {"
-      "border: 1px solid palette(dark);"
-      "%1"
-      "border-radius: 0px;"
-      "background-color: palette(midlight);"
-      "}"
-      "QToolButton:disabled {"
-      "border: 1px solid palette(midlight);"
-      "%1"
-      "border-radius: 0px;"
-      "color: palette(mid);"
-      "background-color: transparent;"
-      "}")
-      .arg(innerNone));
+  //  MANARA: orange pill, the one warm accent against the blue/white layout.
+  setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  setStyleSheet(QStringLiteral(
+    "QToolButton { border: none; border-radius: 14px; padding: 8px 18px; font-weight: 700; color: #FFFFFF;"
+    " background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #FF9440, stop:1 #F97316); }"
+    "QToolButton:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #FFA058, stop:1 #FA8333); }"
+    "QToolButton:pressed { background: #E8650E; }"
+    "QToolButton:disabled { background: #F3D2B3; color: #FFFFFF; }"));
 }
 
 void lmcSendButton::changeEvent(QEvent* event) {

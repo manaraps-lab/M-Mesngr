@@ -146,6 +146,7 @@ void lmcMainWindow::init(User* pLocalUser, QList<Group>* pGroupList, bool connec
   createUserMenu();
 
   ui.tvUserList->setIconSize(QSize(16, 16));
+  ui.tvUserList->setProperty("sidebarStyle", true);
   ui.tvUserList->header()->setSectionsMovable(false);
   ui.tvUserList->header()->setStretchLastSection(false);
   ui.tvUserList->header()->setSectionResizeMode(0, QHeaderView::Stretch);

@@ -171,12 +171,23 @@ void lmcUserTreeWidgetDelegate::paint(QPainter* painter, const QStyleOptionViewI
     const bool hovered = option.state.testFlag(QStyle::State_MouseOver);
     const int statusIndex = pItem->data(0, StatusRole).toInt();
     const bool offline = (statusIndex == 5);
-    const QColor cText = palette.color(group, QPalette::WindowText);
-    const QColor cMuted = dark ? QColor(0xA3, 0xB1, 0xD6) : QColor(0x5B, 0x67, 0x85);
-    const QColor cSelBg = dark ? QColor(0x16, 0x25, 0x56) : QColor(0xEA, 0xF1, 0xFD);
-    const QColor cSelBorder = dark ? QColor(0x24, 0x31, 0x63) : QColor(0xCF, 0xE0, 0xFA);
-    const QColor cHover = dark ? QColor(0x12, 0x1E, 0x47) : QColor(0xF1, 0xF5, 0xFC);
-    const QColor cPanel = palette.color(group, QPalette::Base);
+    //  The main window list sits on the blue sidebar; dialogs keep the light/dark panel colours.
+    const bool onBlue = pTreeWidget->property("sidebarStyle").toBool();
+    QColor cText = palette.color(group, QPalette::WindowText);
+    QColor cMuted = dark ? QColor(0xA3, 0xB1, 0xD6) : QColor(0x5B, 0x67, 0x85);
+    QColor cSelBg = dark ? QColor(0x16, 0x25, 0x56) : QColor(0xEA, 0xF1, 0xFD);
+    QColor cSelBorder = dark ? QColor(0x24, 0x31, 0x63) : QColor(0xCF, 0xE0, 0xFA);
+    QColor cHover = dark ? QColor(0x12, 0x1E, 0x47) : QColor(0xF1, 0xF5, 0xFC);
+    QColor cPanel = palette.color(group, QPalette::Base);
+    if(onBlue) {
+      const QColor blue = dark ? QColor(0x12, 0x2C, 0x6E) : QColor(0x17, 0x56, 0xBF);
+      cText = Qt::white;
+      cMuted = QColor(0xC9, 0xD8, 0xFF);
+      cSelBg = dark ? QColor(0x2A, 0x4A, 0x9A) : QColor(0x3E, 0x78, 0xD6);
+      cSelBorder = cSelBg;
+      cHover = dark ? QColor(0x1E, 0x3B, 0x85) : QColor(0x2B, 0x69, 0xCB);
+      cPanel = blue;
+    }
 
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
@@ -212,7 +223,7 @@ void lmcUserTreeWidgetDelegate::paint(QPainter* painter, const QStyleOptionViewI
         QPixmap pm = avatar.value<QIcon>().pixmap(QSize(avatarSize, avatarSize));
         painter->drawPixmap(avatarRect, pm);
       } else {
-        painter->fillRect(avatarRect, QColor(0x1E, 0x4F, 0xC2));
+        painter->fillRect(avatarRect, onBlue ? QColor(0xF9, 0x73, 0x16) : QColor(0x1E, 0x4F, 0xC2));
         painter->setPen(Qt::white);
         QFont f = painter->font();
         f.setBold(true);
@@ -264,7 +275,7 @@ void lmcUserTreeWidgetDelegate::paint(QPainter* painter, const QStyleOptionViewI
       painter->save();
       painter->setOpacity(1.0);
       painter->setPen(Qt::NoPen);
-      painter->setBrush(pItem->data(0, MutedRole).toBool() ? QColor(0x8A, 0x94, 0xAD) : QColor(0xE8, 0x59, 0x0C));
+      painter->setBrush(pItem->data(0, MutedRole).toBool() ? QColor(0x8A, 0x94, 0xAD) : QColor(0xF9, 0x73, 0x16));
       painter->drawRoundedRect(badge, 10, 10);
       QFont bf = painter->font();
       bf.setBold(true);

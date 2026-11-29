@@ -49,6 +49,60 @@ inline QList<QHostAddress> expand(const QStringList& specs, int maxTotal = 2048,
   return out;
 }
 
+
+//  Zero-configuration scan plan: inclusive host ranges, most likely first.
+struct Range { quint32 first; quint32 last; int tier; };
+
+inline bool isPrivate(quint32 a) {
+  return (a >> 24) == 10 || (a >> 20) == 0xAC1 || (a >> 16) == 0xC0A8;
+}
+
+//  tier 1 own subnet, 2 learned subnets, 3 common router defaults, 4 (wide only) whole private blocks.
+//  Wide blocks are cut into /24 pieces so the scanner can run them lazily. Hosts .1-.254 only.
+inline QList<Range> autoRanges(quint32 ip, quint32 mask, const QList<quint32>& learned, bool wide) {
+  QList<Range> out;
+  auto have = [&](quint32 f, quint32 l) {
+    for(const Range& r : out)
+      if(f >= r.first && l <= r.last)
+        return true;
+    return false;
+  };
+  auto addBlock = [&](quint32 base, int tier) {
+    base &= 0xFFFFFF00u;
+    if(!have(base + 1, base + 254))
+      out.append({base + 1, base + 254, tier});
+  };
+  if(ip && isPrivate(ip)) {
+    int prefix = 0;
+    for(quint32 m = mask; m & 0x80000000u; m <<= 1)
+      prefix++;
+    if(prefix >= 22 && prefix <= 30) {
+      const quint32 m = ~quint32(0) << (32 - prefix), net = ip & m;
+      out.append({net + 1, (net | ~m) - 1, 1});
+    } else {
+      addBlock(ip, 1);
+    }
+  }
+  for(quint32 l : learned)
+    if(isPrivate(l))
+      addBlock(l, 2);
+  static const quint32 common[] = {0xC0A85800u, 0xC0A80000u, 0xC0A80100u, 0xC0A86400u, 0x0A000000u,
+                                   0x0A000100u, 0x0A010100u, 0x0A0A0A00u, 0xAC100000u, 0xC0A80A00u,
+                                   0xC0A80200u, 0xC0A80300u, 0xC0A80500u};
+  for(quint32 c : common)
+    addBlock(c, 3);
+  if(wide) {
+    QList<quint32> blocks16;
+    if(ip && ((ip >> 24) == 10 || (ip >> 20) == 0xAC1))
+      blocks16 << (ip & 0xFFFF0000u);
+    blocks16 << 0xC0A80000u << 0x0A000000u << 0xAC100000u;
+    for(quint32 b : blocks16)
+      for(quint32 i = 0; i < 256; i++)
+        addBlock(b + (i << 8), 4);
+  }
+  return out;
+}
+
 //  Per-user copy of the list (no administrator rights needed to edit it).
 inline QString userFilePath() {
   return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/networks.txt");

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "displayName": "MANARA",
-  "_comment": "Corners are explicit per layout: outgoing nodes carry hand-mirrored values. Outgoing body text is #FFFFFF both modes. Ships 7 layout_*: incoming/outgoing split into series-start and in-series (_next) trees.",
+  "_comment": "Corners are explicit per layout: outgoing nodes carry hand-mirrored values. Outgoing bubbles are light blue with dark text (dark mode: deep blue with light text). Ships 7 layout_*: incoming/outgoing split into series-start and in-series (_next) trees.",
   "viewPadding": [0, 8, 8, 8],
   "avatar": {
     "size": 28,
@@ -15,7 +15,7 @@
     "timeColor": ["#5B6785", "#A3B1D6"]
   },
   "text": ["#0F1A3A", "#EAF0FF"],
-  "page": ["#F5F7FB", "#0B1230"],
+  "page": ["#FFFFFF", "#0B1230"],
   "dateSeparator": {
     "textColor": ["#5B6785", "#A3B1D6"],
     "bg": ["#EAF1FD", "#162556"],
@@ -45,7 +45,7 @@
           {
             "type": "body",
             "corners": [12, 12, 12, 2],
-            "bg": ["gradient(#FFFFFF, #FFFFFF)", "gradient(#0F1838, #0F1838)"],
+            "bg": ["gradient(#F3F4F6, #F3F4F6)", "gradient(#0F1838, #0F1838)"],
             "border": ["#E3E8F1", "#1E2A57"],
             "linkColor": ["#1E4FC2", "#7FA6F5"],
             "padding": [10, 12, 10, 12],
@@ -63,7 +63,7 @@
       {
         "type": "body",
         "corners": [2, 12, 12, 2],
-        "bg": ["gradient(#FFFFFF, #FFFFFF)", "gradient(#0F1838, #0F1838)"],
+        "bg": ["gradient(#F3F4F6, #F3F4F6)", "gradient(#0F1838, #0F1838)"],
         "border": ["#E3E8F1", "#1E2A57"],
         "linkColor": ["#1E4FC2", "#7FA6F5"],
         "padding": [10, 12, 10, 12],
@@ -84,9 +84,9 @@
       {
         "type": "body",
         "corners": [12, 12, 2, 12],
-        "bg": ["gradient(#1E4FC2, #1B3D9F)", "gradient(#2C6BD8, #1E4FC2)"],
-        "textColor": "#FFFFFF",
-        "linkColor": "#FFD59A",
+        "bg": ["gradient(#E3ECFD, #E3ECFD)", "gradient(#1D3A7C, #1D3A7C)"],
+        "textColor": ["#0F1A3A", "#EAF0FF"],
+        "linkColor": ["#1E4FC2", "#FFD59A"],
         "padding": [10, 12, 10, 12],
         "marginTop": 8,
         "maxWidthPct": 84
@@ -100,9 +100,9 @@
       {
         "type": "body",
         "corners": [12, 2, 2, 12],
-        "bg": ["gradient(#1E4FC2, #1B3D9F)", "gradient(#2C6BD8, #1E4FC2)"],
-        "textColor": "#FFFFFF",
-        "linkColor": "#FFD59A",
+        "bg": ["gradient(#E3ECFD, #E3ECFD)", "gradient(#1D3A7C, #1D3A7C)"],
+        "textColor": ["#0F1A3A", "#EAF0FF"],
+        "linkColor": ["#1E4FC2", "#FFD59A"],
         "padding": [10, 12, 10, 12],
         "marginTop": 2,
         "maxWidthPct": 84
@@ -144,7 +144,7 @@
       {
         "type": "fileCard",
         "corners": [12, 12, 12, 12],
-        "bg": ["gradient(#FFFFFF, #FFFFFF)", "gradient(#0F1838, #0F1838)"],
+        "bg": ["gradient(#F3F4F6, #F3F4F6)", "gradient(#0F1838, #0F1838)"],
         "border": ["#D9E0EE", "#243163"],
         "linkColor": ["#1E4FC2", "#7FA6F5"],
         "padding": [10, 12, 10, 12],

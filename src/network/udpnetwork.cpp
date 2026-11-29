@@ -5,6 +5,7 @@
 #include <QCoreApplication>
 #include "core/discoveryranges.h"
 #include <QUdpSocket>
+#include <QTimer>
 #include <QNetworkAddressEntry>
 #include "core/lmccategories.h"
 #include "core/shared.h"
@@ -22,6 +23,15 @@ lmcUdpNetwork::lmcUdpNetwork(void) {
   subnetMask = QHostAddress::Any;
   defBroadcast = QHostAddress::Broadcast;
   broadcastList.clear();
+  scanRange = 0;
+  scanNext = 0;
+  rescanCount = 0;
+  scanTimer = new QTimer(this);
+  scanTimer->setInterval(50);
+  connect(scanTimer, &QTimer::timeout, this, &lmcUdpNetwork::scanTick);
+  rescanTimer = new QTimer(this);
+  rescanTimer->setInterval(3 * 60 * 1000);
+  connect(rescanTimer, &QTimer::timeout, this, &lmcUdpNetwork::rescan);
 }
 
 lmcUdpNetwork::~lmcUdpNetwork(void) {
@@ -40,6 +50,12 @@ void lmcUdpNetwork::init(int nPort) {
   }
   pSettings->endArray();
   addDiscoveryTargets();
+  if(learnedNets.isEmpty())
+    for(const QString& t : pSettings->value("Discovery/Learned").toString().split(',', Qt::SkipEmptyParts)) {
+      const QHostAddress a(t.trimmed());
+      if(!a.isNull() && a.protocol() == QAbstractSocket::IPv4Protocol && DiscoveryRanges::isPrivate(a.toIPv4Address()))
+        learnedNets << (a.toIPv4Address() & 0xFFFFFF00u);
+    }
 }
 
 //  Own subnet (so discovery also works where multicast/broadcast is filtered) plus the
@@ -108,6 +124,11 @@ void lmcUdpNetwork::sendBroadcast(QString* lpszData) {
   }
 
   QByteArray datagram = lpszData->toUtf8();
+  lastDatagram = datagram;
+  if(!rescanTimer->isActive()) {
+    rescanTimer->start();
+    startScan(true);
+  }
   sendDatagram(multicastAddress, datagram);
   for(int index = 0; index < broadcastList.count(); index++) {
     sendDatagram(broadcastList.at(index), datagram);
@@ -163,9 +184,89 @@ void lmcUdpNetwork::processPendingDatagrams(void) {
     datagram.resize(pUdpReceiver->pendingDatagramSize());
     QHostAddress address;
     pUdpReceiver->readDatagram(datagram.data(), datagram.size(), &address);
+    learnSender(address);
     QString szAddress = address.toString();
     parseDatagram(&szAddress, datagram);
   }
+}
+
+//  Zero configuration: the announcement is sent, slowly, straight to every host of the likely private
+//  subnets (own subnet, subnets learned from peers, common router defaults and, now and then, the whole
+//  private blocks). It needs nothing configured on the devices or the router, but the router must route
+//  the traffic between the subnets and the firewalls must let it through.
+void lmcUdpNetwork::startScan(bool wide) {
+  const quint32 ip = ipAddress.protocol() == QAbstractSocket::IPv4Protocol ? ipAddress.toIPv4Address() : 0;
+  const quint32 mask = subnetMask.protocol() == QAbstractSocket::IPv4Protocol ? subnetMask.toIPv4Address() : 0;
+  scanPlan = DiscoveryRanges::autoRanges(ip, mask, learnedNets, wide);
+  scanRange = 0;
+  scanNext = scanPlan.isEmpty() ? 0 : scanPlan.first().first;
+  qCInfo(lmcNetUdp(), "Discovery scan started (%s): %d ranges", wide ? "wide" : "quick", int(scanPlan.size()));
+  scanTimer->start();
+}
+
+void lmcUdpNetwork::rescan(void) {
+  rescanCount++;
+  startScan(rescanCount % 7 == 0);
+}
+
+void lmcUdpNetwork::scanTick(void) {
+  if(!isRunning || lastDatagram.isEmpty()) {
+    scanTimer->stop();
+    return;
+  }
+  const quint32 self = ipAddress.protocol() == QAbstractSocket::IPv4Protocol ? ipAddress.toIPv4Address() : 0;
+  for(int n = 0; n < 40;) {
+    if(scanRange >= scanPlan.size()) {
+      scanTimer->stop();
+      qCInfo(lmcNetUdp(), "Discovery scan finished");
+      return;
+    }
+    const DiscoveryRanges::Range& r = scanPlan.at(scanRange);
+    if(scanNext > r.last) {
+      scanRange++;
+      if(scanRange < scanPlan.size())
+        scanNext = scanPlan.at(scanRange).first;
+      continue;
+    }
+    const quint32 a = scanNext++;
+    if(a == self)
+      continue;
+    pUdpSender->writeDatagram(lastDatagram.constData(), lastDatagram.size(), QHostAddress(a), nUdpPort);
+    n++;
+  }
+}
+
+//  A datagram from a private subnet other than ours: remember it so the next scans start there.
+void lmcUdpNetwork::learnSender(const QHostAddress& from) {
+  bool ok = false;
+  const quint32 a = from.toIPv4Address(&ok);
+  if(!ok || !DiscoveryRanges::isPrivate(a))
+    return;
+  const quint32 net = a & 0xFFFFFF00u;
+  if(ipAddress.protocol() == QAbstractSocket::IPv4Protocol && subnetMask.protocol() == QAbstractSocket::IPv4Protocol &&
+     (a & subnetMask.toIPv4Address()) == (ipAddress.toIPv4Address() & subnetMask.toIPv4Address()))
+    return;
+  if(learnedNets.contains(net) || learnedNets.size() >= 64)
+    return;
+  learnedNets << net;
+  QStringList l;
+  for(quint32 n : learnedNets)
+    l << QHostAddress(n).toString();
+  pSettings->setValue("Discovery/Learned", l.join(','));
+  qCInfo(lmcNetUdp(), "Discovery: learned subnet %s/24", qPrintable(QHostAddress(net).toString()));
+  if(!lastDatagram.isEmpty() && !scanTimer->isActive())
+    startScan(false);
+}
+
+QStringList lmcUdpNetwork::learnedSubnets(void) const {
+  QStringList l;
+  for(quint32 n : learnedNets)
+    l << QHostAddress(n).toString() + "/24";
+  return l;
+}
+
+int lmcUdpNetwork::scanQueueSize(void) const {
+  return scanPlan.size() - scanRange;
 }
 
 void lmcUdpNetwork::sendDatagram(QHostAddress remoteAddress, QByteArray& datagram) {

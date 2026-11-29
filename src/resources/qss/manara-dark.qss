@@ -94,7 +94,7 @@ QLabel#chatHeaderNote { color: #8C99C4; font-size: 9pt; }
 QLabel#welcomeTitle { color: #EAF0FF; font-size: 15pt; font-weight: 800; }
 QLabel#welcomeNotes { color: #8C99C4; font-size: 9pt; }
 QPushButton#btnWelcomeStart { background: #2D63E0; color: #FFFFFF; border: none; border-radius: 12px; padding: 9px 18px; font-weight: 700; }
-QPushButton#btnWelcomeStart:hover { background: #F28C28; }
+QPushButton#btnWelcomeStart:hover { background: #F97316; }
 
 QWidget#wgtToolBar QToolBar { padding: 0 10px; border: none; }
 
@@ -132,3 +132,31 @@ QLabel#chatPlaceholderText { color: #A3B1D6; font-size: 15px; }
 QSplitter::handle { background: #1E2A57; }
 QToolButton#chatCloseBtn { color: #A3B1D6; border: none; border-radius: 14px; min-width: 28px; min-height: 28px; font-size: 14px; }
 QToolButton#chatCloseBtn:hover { background: #162556; color: #E8590C; }
+
+/* ---- MANARA blue sidebar (v2 look): blue people panel, white chat pane, orange accents ---- */
+QWidget#wgtSidebar { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #173A86, stop:1 #0C1F4F); }
+QWidget#wgtSidebar QWidget#brandBar { background: transparent; }
+QWidget#wgtSidebar QLabel#brandName { color: #FFFFFF; }
+QWidget#wgtSidebar QLabel#brandSub { color: #FF9A4D; }
+QWidget#wgtSidebar QToolButton#btnMainMenu { color: #FFFFFF; }
+QWidget#wgtSidebar QToolButton#btnMainMenu:hover { background: rgba(255,255,255,0.12); border-radius: 10px; }
+QWidget#wgtSidebar QLineEdit#txtSearch { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); border-radius: 14px; padding: 7px 14px; color: #FFFFFF; placeholder-text-color: #C9D8FF; selection-background-color: #F97316; }
+QWidget#wgtSidebar QLineEdit#txtSearch:focus { border-color: #FF9A4D; }
+QWidget#wgtSidebar QTreeWidget#tvUserList { background: transparent; border: none; alternate-background-color: transparent; }
+QWidget#wgtSidebar QLabel#lblEmpty { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); color: #E6EEFF; }
+QWidget#wgtSidebar QFrame#frame { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); border-radius: 14px; }
+QWidget#wgtSidebar QLabel#lblUserName { color: #FFFFFF; }
+QWidget#wgtSidebar QLabel#lblStatus { color: #C9D8FF; }
+QWidget#wgtSidebar QLineEdit#txtNote { color: #E6EEFF; }
+QWidget#wgtSidebar QLineEdit#txtNote:hover, QWidget#wgtSidebar QLineEdit#txtNote:focus { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.22); color: #FFFFFF; }
+QWidget#wgtSidebar QWidget#wgtToolBar { background: #E4ECFF; border-top: none; }
+QWidget#wgtSidebar QWidget#wgtToolBar QToolButton { color: #1B2F6B; }
+QWidget#wgtSidebar QWidget#wgtToolBar QToolButton:hover { background: #FFFFFF; color: #F07A1A; border-color: transparent; }
+QWidget#wgtSidebar QWidget#wgtToolBar QToolButton:disabled { color: #8FA0CC; }
+QWidget#wgtSidebar QScrollBar::handle:vertical { background: rgba(255,255,255,0.22); }
+QWidget#chatStack, QStackedWidget#chatStack { background: #0B1230; }
+QWidget#chatHeader { background: #0B1230; border-bottom: 1px solid #1E2A57; }
+QSplitter#mainSplitter::handle { background: #0B1230; }
+QTextEdit#txtMessage { border-radius: 16px; padding: 8px 12px; }
+QTextEdit#txtMessage:focus { border-color: #F97316; }
+QProgressBar::chunk { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #F97316, stop:1 #FF9440); }

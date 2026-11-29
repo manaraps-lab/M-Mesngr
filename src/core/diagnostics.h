@@ -35,6 +35,8 @@ inline QString report() {
   t << "Discovery ranges in use: "
     << (DiscoveryRanges::readFile(QCoreApplication::applicationDirPath() + "/networks.txt").size() +
         DiscoveryRanges::readFile(DiscoveryRanges::userFilePath()).size()) << " entries in files\n\n";
+  { lmcSettings st; t << "Discovery: automatic scan of private subnets (no configuration). Learned subnets: "
+      << st.value("Discovery/Learned").toString() << "\n\n"; }
   t << "Network interfaces (running, non-loopback):\n";
   for(const QNetworkInterface& ni : QNetworkInterface::allInterfaces()) {
     const auto f = ni.flags();
