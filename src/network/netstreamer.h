@@ -30,6 +30,9 @@ public:
 
   void init(void);
   void stop(void);
+  //  Connect-back: the receiver could not be dialled (one-way network) and dialled us instead. Takes that
+  //  socket over and starts sending at once. False if the transfer already runs on another connection.
+  bool adopt(QTcpSocket* reverseSocket);
   //  Append a SHA-256 of the file after its bytes. Only enabled when the peer
   //  agreed to it (XN_FILEHASH), so older peers keep working unchanged.
   void setDigestEnabled(bool enabled);
@@ -92,7 +95,11 @@ public:
                QString szAddress, int nPort, FileType nType);
   ~FileReceiver(void);
 
-  void init(QTcpSocket* socket);
+  //  sendStart=false for a connect-back socket (the sender starts on its own).
+  void init(QTcpSocket* socket, bool sendStart = true);
+  //  The sender did not reach us: dial it and ask it to push the file over that connection.
+  void dialBack(const QString& localId);
+  bool hasSocket() const { return socket != NULL; }
   void stop(void);
   //  Expect a SHA-256 trailer after the file bytes and verify it. A corrupted
   //  file is deleted and reported as an error, never as complete.
@@ -121,6 +128,7 @@ private slots:
   void timer_timeout(void);
 
 private:
+  bool dialing = false;
   bool resume = false;
   qint64 resumeOffset = 0;
   QString writePath;
@@ -167,6 +175,9 @@ public:
   void init(QTcpSocket* socket);
   void stop(void);
   void sendMessage(QByteArray& data);
+  bool isUp(void) const;
+  QString peerAddr(void) const { return peerAddress; }
+  int peerPort(void) const { return port; }
 
   //  Largest frame accepted from a peer; a larger length field closes the
   //  connection instead of letting a remote host make us buffer without bound.

@@ -48,7 +48,8 @@ public:
     DateLabelRole,
     HeaderRole,
     FilePercentRole,
-    FilePathRole
+    FilePathRole,
+    FileSpeedRole
   };
 
   explicit ChatMessageModel(QObject* parent = nullptr);

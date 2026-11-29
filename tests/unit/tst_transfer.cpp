@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 MANARA Messenger contributors.
 // End-to-end loopback tests of FileSender/FileReceiver and MsgStream framing.
+#include <QTcpServer>
 #include <QtTest>
 #include <QTemporaryDir>
 
@@ -35,6 +36,8 @@ private slots:
   void encryptedCorruptionIsDetected();
   void encryptedTruncationIsAnError();
   void wrongKeyIsAnError();
+  void connectBackDeliversTheFile();
+  void throughput();
   void resumeContinuesAPartialFile();
   void resumeRejectsAWrongPartial();
   void interruptedTransferCanBeResumed();
@@ -108,8 +111,8 @@ void TstTransfer::withDigestArrivesIntact_data() {
   QTest::addColumn<qint64>("size");
   QTest::newRow("empty") << qint64(0);
   QTest::newRow("1 byte") << qint64(1);
-  QTest::newRow("one chunk exact") << qint64(256 * 1024);
-  QTest::newRow("chunk+1") << qint64(256 * 1024 + 1);
+  QTest::newRow("one chunk exact") << qint64(512 * 1024);
+  QTest::newRow("chunk+1") << qint64(512 * 1024 + 1);
   QTest::newRow("odd 5.3MB") << qint64(5 * 1024 * 1024 + 333);
 }
 
@@ -133,6 +136,65 @@ void TstTransfer::legacyPeerStillWorks() {
     auto r = run(src, dst, false, false);
     QVERIFY2(r.second.done && r.second.op == FO_Complete, qPrintable(QString::number(size)));
     QCOMPARE(FileDigest::ofFile(dst), FileDigest::ofFile(src));
+  }
+}
+
+void TstTransfer::connectBackDeliversTheFile() {
+  //  One-way network: the sender cannot reach the receiver, the receiver can reach the sender.
+  const QByteArray key = FileCipher::randomKey();
+  QString src = makeFile("cb.bin", 5 * 1024 * 1024 + 11), dst = dir.filePath("cb.out");
+  QFile::remove(dst);
+  const qint64 size = QFileInfo(src).size();
+  const QString id(32, 'c');
+  QTcpServer server;
+  QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+  FileReceiver receiver(id, "alice", dst, "x", size, "127.0.0.1", server.serverPort(), FT_Normal);
+  receiver.setDigestEnabled(true);
+  receiver.setEncryptionKey(key);
+  FileSender sender(id, "bob", "alice", src, "x", size, "127.0.0.1", 1 /* nothing listens here */, FT_Normal);
+  sender.setDigestEnabled(true);
+  sender.setEncryptionKey(key);
+  bool adopted = false, handshakeOk = false, rxDone = false;
+  FileOp rxOp = FO_Error;
+  connect(&server, &QTcpServer::newConnection, [&]() {
+    QTcpSocket* s = server.nextPendingConnection();
+    connect(s, &QIODevice::readyRead, [&, s]() {
+      s->disconnect();
+      const QByteArray b = s->read(64);
+      handshakeOk = b.startsWith("FILR") && b.mid(4, 32) == id.toLatin1() && b.mid(36) == "alice";
+      adopted = sender.adopt(s);
+    });
+  });
+  connect(&receiver, &FileReceiver::progressUpdated, [&](FileMode, FileOp op, FileType, QString*, QString*, QString*) {
+    if(op == FO_Complete || op == FO_Error) { rxOp = op; rxDone = true; }
+  });
+  sender.init();
+  QTest::qWait(50);
+  receiver.dialBack("alice");
+  QTRY_VERIFY_WITH_TIMEOUT(rxDone, 20000);
+  QVERIFY(handshakeOk);
+  QVERIFY(adopted);
+  QCOMPARE(int(rxOp), int(FO_Complete));
+  QCOMPARE(FileDigest::ofFile(dst), FileDigest::ofFile(src));
+}
+
+void TstTransfer::throughput() {
+  //  Loopback throughput (CPU/disk bound, not a network figure). Set MANARA_BENCH_MB to run it.
+  const qint64 mb = qEnvironmentVariableIntValue("MANARA_BENCH_MB");
+  if(mb <= 0)
+    QSKIP("set MANARA_BENCH_MB=256 to run the throughput measurement");
+  const qint64 size = mb * 1024 * 1024;
+  QString src = makeFile("bench.bin", size), dst = dir.filePath("bench.out");
+  struct Mode { const char* name; bool digest; QByteArray key; };
+  const QList<Mode> modes = {{"plain", false, QByteArray()}, {"sha256", true, QByteArray()},
+                             {"sha256+aes-gcm", true, FileCipher::randomKey()}};
+  for(const Mode& m : modes) {
+    QFile::remove(dst);
+    QElapsedTimer t; t.start();
+    auto r = run(src, dst, m.digest, m.digest, -1, -1, m.key, m.key);
+    const double sec = t.elapsed() / 1000.0;
+    QVERIFY(r.second.done && r.second.op == FO_Complete);
+    qInfo("BENCH %-16s %lld MB in %.2f s = %.0f MB/s", m.name, static_cast<long long>(mb), sec, mb / sec);
   }
 }
 
@@ -220,8 +282,8 @@ void TstTransfer::encryptedArrivesIntact_data() {
   QTest::addColumn<qint64>("size");
   QTest::newRow("empty") << qint64(0);
   QTest::newRow("1 byte") << qint64(1);
-  QTest::newRow("one chunk exact") << qint64(256 * 1024);
-  QTest::newRow("chunk+1") << qint64(256 * 1024 + 1);
+  QTest::newRow("one chunk exact") << qint64(512 * 1024);
+  QTest::newRow("chunk+1") << qint64(512 * 1024 + 1);
   QTest::newRow("odd 5.3MB") << qint64(5 * 1024 * 1024 + 333);
 }
 
@@ -276,7 +338,7 @@ void TstTransfer::encryptedCorruptionIsDetected_data() {
   QTest::addColumn<qint64>("flipAt");
   QTest::newRow("in a ciphertext byte") << qint64(1000000);
   QTest::newRow("in the first record header") << qint64(2);
-  QTest::newRow("in a tag") << qint64(4 + 256 * 1024 + 3);
+  QTest::newRow("in a tag") << qint64(4 + 512 * 1024 + 3);
 }
 
 void TstTransfer::encryptedCorruptionIsDetected() {

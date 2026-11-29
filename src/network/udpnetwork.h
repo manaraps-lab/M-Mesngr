@@ -10,6 +10,7 @@
 #include <QHostAddress>
 #include <QNetworkInterface>
 #include <QSet>
+#include <QHash>
 #include "core/discoveryranges.h"
 
 struct DatagramHeader;
@@ -49,6 +50,7 @@ signals:
 
 private slots:
   void processPendingDatagrams(void);
+  void processSenderDatagrams(void);
   void scanTick(void);
   void rescan(void);
 
@@ -60,6 +62,7 @@ private:
   void addDiscoveryTargets(void);
   void startScan(bool wide);
   void learnSender(const QHostAddress& from);
+  void drain(QUdpSocket* socket, bool replyToSource);
 
   lmcSettings* pSettings;
   QUdpSocket* pUdpReceiver;
@@ -85,4 +88,5 @@ private:
   quint32 scanNext;
   int rescanCount;
   QList<quint32> learnedNets;
+  QHash<quint32, qint64> lastReply;  //  rate limit of replies to unknown sources
 };

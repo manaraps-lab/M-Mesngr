@@ -71,6 +71,7 @@ void lmcMessaging::init(XmlMessage* pInitParams) {
   pTimer->start(1000);
 
   msgId = 1;
+  heartbeatTicks = 0;
 }
 
 void lmcMessaging::start(void) {
@@ -246,6 +247,23 @@ void lmcMessaging::network_connectionStateChanged(void) {
 void lmcMessaging::timer_timeout(void) {
   //	check if any pending message has timed out
   checkPendingMsg();
+
+  //	Heartbeat: a small ping to every contact every 30 s keeps NAT / hotspot / Wi-Fi sessions
+  //	alive and notices a dead peer early, instead of only once per refresh interval.
+  if(++heartbeatTicks >= 30) {
+    heartbeatTicks = 0;
+    for(int i = 0; i < userList.count(); i++) {
+      const QString id = userList[i].id;
+      bool pending = false;
+      for(const PendingMsg& p : pendingList)
+        if(p.type == MT_Ping && p.userId == id) {
+          pending = true;
+          break;
+        }
+      if(!pending)
+        sendMessage(MT_Ping, &userList[i].id, NULL);
+    }
+  }
 }
 
 static QString makeUserId(const QString& baseId, const QString& logonName) {

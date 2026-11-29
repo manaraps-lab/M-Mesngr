@@ -206,4 +206,5 @@ private:
   int nMaxRetry;
   bool loopback;
   QMap<QString, QString> userGroupMap;
+  int heartbeatTicks;
 };

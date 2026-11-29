@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
+#include <QTimer>
+#include <QPointer>
 #include <QTcpServer>
 #include <QHostAddress>
 #include <QTcpSocket>
@@ -83,6 +85,15 @@ void lmcTcpNetwork::addConnection(QString* lpszUserId, QString* lpszAddress, int
   if(!isRunning) {
     qCWarning(lmcNetTcp(), "TCP server not running. Unable to connect");
     return;
+  }
+
+ //  A healthy stream (e.g. the one the peer opened towards us) must not be replaced by a new dial.
+  if(lpszUserId->compare(localId) != 0) {
+    MsgStream* existing = messageMap.value(*lpszUserId, NULL);
+    if(existing && existing->isUp()) {
+      qCInfo(lmcNetTcp(), "Already connected to %s, not dialling again", qPrintable(*lpszUserId));
+      return;
+    }
   }
 
   int peerPort = nPort > 0 ? nPort : IDS_TCPPORT_LEGACY_VAL;
@@ -180,6 +191,13 @@ void lmcTcpNetwork::initReceiveFile(QString* lpszSenderId, QString* lpszAddress,
          receiverDigest ? "on" : "off", xmlMessage.data(XN_FILEKEY).isEmpty() ? "off" : "on");
   connect(receiver, &FileReceiver::progressUpdated, this, &lmcTcpNetwork::update);
   receiveList.prepend(receiver);
+  //  If the sender has not reached us shortly after we accepted (one-way network: firewall, hotspot, NAT),
+  //  dial it and let it push the file over that connection.
+  QPointer<FileReceiver> guard(receiver);
+  QTimer::singleShot(3000, this, [this, guard]() {
+    if(guard && !stoppingForExit && !guard->hasSocket())
+      guard->dialBack(localId);
+  });
 }
 
 void lmcTcpNetwork::fileOperation(FileMode mode, QString* lpszUserId, QString* lpszData) {
@@ -246,6 +264,16 @@ void lmcTcpNetwork::socket_readyRead(void) {
     //	read user id from socket and assign socket to correct message stream
     QString userId(buffer.mid(3)); // 3 is length of "MSG"
     addMsgSocket(&userId, socket);
+  } else if(buffer.startsWith("FILR")) {
+    //  connect-back: the receiver dialled us because it could not be dialled
+    QString id(buffer.mid(4, 32));
+    QString userId(buffer.mid(36));
+    FileSender* fs = getSender(id, userId);
+    if(!fs || !fs->adopt(socket)) {
+      qCWarning(lmcNetTcp(), "Rejecting connect-back for unknown or running transfer");
+      socket->abort();
+      socket->deleteLater();
+    }
   } else if(buffer.startsWith("FILE")) {
     //	read transfer id from socket and assign socket to correct file receiver
     QString id(buffer.mid(4, 32)); // 4 is length of "FILE", 32 is length of File Id
@@ -260,9 +288,40 @@ void lmcTcpNetwork::socket_readyRead(void) {
   }
 }
 
+//  A closed stream is only a lost peer if it is the stream we currently use for that peer. Two peers that
+//  dial each other at the same moment end up with two streams; the surplus one closing is harmless and must
+//  not remove a healthy contact. The current stream is re-dialled once before the peer is given up.
 void lmcTcpNetwork::msgStream_connectionLost(QString* lpszUserId) {
   if(stoppingForExit)
     return;
+  MsgStream* lost = qobject_cast<MsgStream*>(sender());
+  const QString userId = *lpszUserId;
+  if(lost && lost != locMsgStream && messageMap.value(userId, NULL) != lost) {
+    qCInfo(lmcNetTcp(), "Stale stream to %s closed, contact kept", qPrintable(userId));
+    return;
+  }
+  if(lost && lost != locMsgStream && !reconnecting.contains(userId)) {
+    reconnecting.insert(userId);
+    const QString address = lost->peerAddr();
+    const int port = lost->peerPort();
+    qCInfo(lmcNetTcp(), "Stream to %s lost, trying to re-establish", qPrintable(userId));
+    QTimer::singleShot(1000, this, [this, userId, address, port]() {
+      if(!reconnecting.contains(userId) || stoppingForExit)
+        return;
+      QString id = userId, addr = address;
+      addConnection(&id, &addr, port);
+    });
+    //  Watchdog: if no traffic came back on the new stream, the peer is really gone.
+    QTimer::singleShot(15000, this, [this, userId]() {
+      if(!reconnecting.contains(userId) || stoppingForExit)
+        return;
+      reconnecting.remove(userId);
+      QString id = userId;
+      emit connectionLost(&id);
+    });
+    return;
+  }
+  reconnecting.remove(userId);
   emit connectionLost(lpszUserId);
 }
 
@@ -302,6 +361,7 @@ void lmcTcpNetwork::receiveMessage(QString* lpszUserId, QString* lpszAddress, QB
 
   pHeader->userId = *lpszUserId;
   pHeader->address = *lpszAddress;
+  reconnecting.remove(*lpszUserId);
   QByteArray cipherData = Datagram::getData(datagram);
   QByteArray clearData;
   QString szMessage;

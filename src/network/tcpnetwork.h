@@ -7,6 +7,7 @@
 #include <QString>
 #include <QList>
 #include <QMap>
+#include <QSet>
 #include <QHostAddress>
 #include "core/definitions.h"
 
@@ -68,6 +69,7 @@ private:
   QList<FileSender*> sendList;
   QList<FileReceiver*> receiveList;
   QMap<QString, MsgStream*> messageMap;
+  QSet<QString> reconnecting;  //  users whose current stream was lost and are being re-dialled
   MsgStream* locMsgStream;
   bool isRunning;
   bool stoppingForExit; // terminal, no restart after stop()

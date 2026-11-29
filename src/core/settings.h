@@ -105,7 +105,7 @@
 #define IDS_TIMEOUT "Connection/Timeout"
 #define IDS_TIMEOUT_VAL 10
 #define IDS_MAXRETRIES "Connection/MaxRetries"
-#define IDS_MAXRETRIES_VAL 1
+#define IDS_MAXRETRIES_VAL 3
 #define IDS_BROADCAST_OLD "Connection/Broadcast"
 #define IDS_BROADCAST_OLD_VAL "255.255.255.255"
 #define IDS_MULTICAST "Connection/Multicast"

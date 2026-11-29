@@ -14,12 +14,12 @@
 #include "core/lmccategories.h"
 #include "netstreamer.h"
 
-//  File content is moved in 256 KiB chunks. The sender keeps the socket's
+//  File content is moved in 512 KiB chunks. The sender keeps the socket's
 //  write queue between kLowWater and kHighWater so the disk and the network
 //  overlap instead of alternating one small chunk at a time.
-const qint64 bufferSize = 256 * 1024;
-const qint64 kHighWater = 1024 * 1024;
-const int kSocketBuffer = 1024 * 1024;
+const qint64 bufferSize = 512 * 1024;
+const qint64 kHighWater = 4 * 1024 * 1024;
+const int kSocketBuffer = 4 * 1024 * 1024;
 
 /****************************************************************************
 ** Class: FileSender
@@ -81,6 +81,24 @@ void FileSender::init(void) {
 
   QHostAddress hostAddress(address);
   socket->connectToHost(hostAddress, port);
+}
+
+bool FileSender::adopt(QTcpSocket* reverseSocket) {
+  if(active || finishing || file)
+    return false;
+  if(socket) {
+    socket->disconnect(this);
+    socket->abort();
+    socket->deleteLater();
+  }
+  socket = reverseSocket;
+  socket->setParent(this);
+  socket->setSocketOption(QAbstractSocket::SendBufferSizeSocketOption, kSocketBuffer);
+  connect(socket, &QAbstractSocket::disconnected, this, &FileSender::disconnected);
+  connect(socket, &QIODevice::bytesWritten, this, &FileSender::bytesWritten);
+  qCInfo(lmcNetTcp(), "File %s: receiver connected back, sending over that connection", qPrintable(id));
+  sendFile();
+  return true;
 }
 
 void FileSender::stop(void) {
@@ -289,7 +307,39 @@ void FileReceiver::setEncryptionKey(const QByteArray& key) {
     cipher.reset();
 }
 
-void FileReceiver::init(QTcpSocket* socket) {
+void FileReceiver::dialBack(const QString& localId) {
+  if(socket || dialing || active)
+    return;
+  dialing = true;
+  QTcpSocket* s = new QTcpSocket(this);
+  const QString myId = localId, fileId = id;
+  connect(s, &QAbstractSocket::connected, this, [this, s, myId, fileId]() {
+    dialing = false;
+    if(socket) {  //  the sender reached us meanwhile
+      s->abort();
+      s->deleteLater();
+      return;
+    }
+    QByteArray data = fileId.toLocal8Bit();
+    data.append(myId.toLocal8Bit());
+    data.insert(0, "FILR");
+    s->write(data);
+    qCInfo(lmcNetTcp(), "File %s: dialled the sender back", qPrintable(fileId));
+    init(s, false);
+  });
+  connect(s, &QAbstractSocket::errorOccurred, this, [this, s]() {
+    dialing = false;
+    s->deleteLater();
+  });
+  s->connectToHost(QHostAddress(address), port);
+}
+
+void FileReceiver::init(QTcpSocket* socket, bool sendStart) {
+  if(this->socket && this->socket != socket) {  //  already running on another connection
+    socket->abort();
+    socket->deleteLater();
+    return;
+  }
   this->socket = socket;
   socket->setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, kSocketBuffer);
   connect(socket, &QAbstractSocket::disconnected, this, &FileReceiver::disconnected);
@@ -299,7 +349,8 @@ void FileReceiver::init(QTcpSocket* socket) {
   //	now send a START message to sender (only if the file could be opened)
   if(!active)
     return;
-  socket->write("START");
+  if(sendStart)
+    socket->write("START");
 
   //  An empty file has no content bytes, so nothing will trigger readyRead.
   //  With a digest the 32 byte trailer still arrives and completes it there.
@@ -605,6 +656,10 @@ void MsgStream::init(QTcpSocket* socket) {
   connect(socket, &QAbstractSocket::disconnected, this, &MsgStream::disconnected);
   connect(this->socket, &QIODevice::readyRead, this, &MsgStream::readyRead);
   connect(socket, &QIODevice::bytesWritten, this, &MsgStream::bytesWritten);
+}
+
+bool MsgStream::isUp(void) const {
+  return socket && socket->state() == QAbstractSocket::ConnectedState;
 }
 
 void MsgStream::stop(void) {

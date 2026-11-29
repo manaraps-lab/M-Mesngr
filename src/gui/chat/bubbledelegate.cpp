@@ -230,8 +230,10 @@ QString BubbleDelegate::fileCardHtml(const QModelIndex& index) const {
       if(pct < 100)
         html += QStringLiteral("<td bgcolor='#D9E0EE' style='font-size:5px'>&nbsp;</td>");
       html += QStringLiteral("</tr></table>");
-      html += QStringLiteral("%1 &nbsp; %2% &nbsp; <a href='lmc://%3/cancel/%4'>%5</a>")
-                .arg(status.toHtmlEscaped()).arg(pct).arg(kind, fileId, tr("Cancel"));
+      const qint64 bps = index.data(ChatMessageModel::FileSpeedRole).toLongLong();
+      const QString speed = bps > 0 ? QStringLiteral(" &nbsp; %1/s").arg(Helper::formatSize(bps).toHtmlEscaped()) : QString();
+      html += QStringLiteral("%1 &nbsp; %2%%3 &nbsp; <a href='lmc://%4/cancel/%5'>%6</a>")
+                .arg(status.toHtmlEscaped()).arg(pct).arg(speed, kind, fileId, tr("Cancel"));
     } else {
       html += status.toHtmlEscaped();
     }
@@ -341,7 +343,8 @@ QString BubbleDelegate::contentRev(const QModelIndex& index) const {
   QString avatar = index.data(ChatMessageModel::AvatarRole).toString();
   QString fileOp = index.data(ChatMessageModel::FileOpRole).toString() + QLatin1Char('#') +
                    QString::number(index.data(ChatMessageModel::FilePercentRole).toInt()) + QLatin1Char('#') +
-                   index.data(ChatMessageModel::FilePathRole).toString();
+                   index.data(ChatMessageModel::FilePathRole).toString() + QLatin1Char('#') +
+                   QString::number(index.data(ChatMessageModel::FileSpeedRole).toLongLong());
   QString user = index.data(ChatMessageModel::UserNameRole).toString();
   QString time = index.data(ChatMessageModel::TimeRole).toDateTime().toString(Qt::ISODate);
   QString dateLabel = dateLabelFor(index);

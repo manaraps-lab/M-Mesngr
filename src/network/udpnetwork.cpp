@@ -6,6 +6,7 @@
 #include "core/discoveryranges.h"
 #include <QUdpSocket>
 #include <QTimer>
+#include <QDateTime>
 #include <QNetworkAddressEntry>
 #include "core/lmccategories.h"
 #include "core/shared.h"
@@ -23,6 +24,7 @@ lmcUdpNetwork::lmcUdpNetwork(void) {
   subnetMask = QHostAddress::Any;
   defBroadcast = QHostAddress::Broadcast;
   broadcastList.clear();
+  connect(pUdpSender, &QIODevice::readyRead, this, &lmcUdpNetwork::processSenderDatagrams);
   scanRange = 0;
   scanNext = 0;
   rescanCount = 0;
@@ -30,7 +32,7 @@ lmcUdpNetwork::lmcUdpNetwork(void) {
   scanTimer->setInterval(50);
   connect(scanTimer, &QTimer::timeout, this, &lmcUdpNetwork::scanTick);
   rescanTimer = new QTimer(this);
-  rescanTimer->setInterval(3 * 60 * 1000);
+  rescanTimer->setInterval(60 * 1000);
   connect(rescanTimer, &QTimer::timeout, this, &lmcUdpNetwork::rescan);
 }
 
@@ -179,12 +181,41 @@ void lmcUdpNetwork::setIPAddress(const QString& szAddress, const QString& szSubn
 }
 
 void lmcUdpNetwork::processPendingDatagrams(void) {
-  while(pUdpReceiver->hasPendingDatagrams()) {
+  drain(pUdpReceiver, true);
+}
+
+//  Replies to our own scan packets arrive on the sender socket (the router's connection tracking lets them in
+//  even where it forbids new traffic towards us), so that socket is read too.
+void lmcUdpNetwork::processSenderDatagrams(void) {
+  drain(pUdpSender, false);
+}
+
+void lmcUdpNetwork::drain(QUdpSocket* socket, bool replyToSource) {
+  while(socket->hasPendingDatagrams()) {
     QByteArray datagram;
-    datagram.resize(pUdpReceiver->pendingDatagramSize());
+    datagram.resize(socket->pendingDatagramSize());
     QHostAddress address;
-    pUdpReceiver->readDatagram(datagram.data(), datagram.size(), &address);
+    quint16 port = 0;
+    socket->readDatagram(datagram.data(), datagram.size(), &address, &port);
     learnSender(address);
+
+    //  One-way networks (Wi-Fi hotspot clients that may open connections towards the cable LAN but not the
+    //  other way round): answer a datagram from a foreign subnet straight back to its source address and port.
+    //  That reply travels along the path the sender opened, so it reaches a host we cannot dial ourselves.
+    bool ok = false;
+    const quint32 a = address.toIPv4Address(&ok);
+    if(replyToSource && ok && port && !lastDatagram.isEmpty() && a != ipAddress.toIPv4Address() &&
+       ipAddress.protocol() == QAbstractSocket::IPv4Protocol && subnetMask.protocol() == QAbstractSocket::IPv4Protocol &&
+       (a & subnetMask.toIPv4Address()) != (ipAddress.toIPv4Address() & subnetMask.toIPv4Address())) {
+      const qint64 now = QDateTime::currentMSecsSinceEpoch();
+      if(now - lastReply.value(a, 0) > 20000) {
+        if(lastReply.size() > 4096)
+          lastReply.clear();
+        lastReply.insert(a, now);
+        socket->writeDatagram(lastDatagram, address, port);
+      }
+    }
+
     QString szAddress = address.toString();
     parseDatagram(&szAddress, datagram);
   }
@@ -206,7 +237,7 @@ void lmcUdpNetwork::startScan(bool wide) {
 
 void lmcUdpNetwork::rescan(void) {
   rescanCount++;
-  startScan(rescanCount % 7 == 0);
+  startScan(rescanCount % 20 == 0);
 }
 
 void lmcUdpNetwork::scanTick(void) {

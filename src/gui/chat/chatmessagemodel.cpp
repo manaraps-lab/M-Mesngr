@@ -149,6 +149,8 @@ QVariant ChatMessageModel::data(const QModelIndex& index, int role) const {
     return xml.data(XN_FILESIZE).toLongLong();
   case FilePercentRole:
     return xml.data(QStringLiteral("filepercent")).toInt();
+  case FileSpeedRole:
+    return xml.data(QStringLiteral("filespeed")).toLongLong();
   case FilePathRole: {
     QString p = xml.data(XN_FILEPATH);
     if(p.isEmpty() && xml.data(XN_MODE) == FileModeNames[FM_Send]) {
@@ -166,7 +168,7 @@ QVariant ChatMessageModel::data(const QModelIndex& index, int role) const {
 }
 
 QHash<int, QByteArray> ChatMessageModel::roleNames() const {
-  return {{Qt::DisplayRole, "display"}, {TypeRole, "type"}, {UserIdRole, "userId"}, {UserNameRole, "userName"}, {TimeRole, "time"}, {TextRole, "text"}, {FontRole, "font"}, {ColorRole, "color"}, {AvatarRole, "avatar"}, {GroupedRole, "isGrouped"}, {FileRole, "isFile"}, {OwnRole, "isOwn"}, {PreviewRole, "preview"}, {IdRole, "id"}, {FileOpRole, "fileOp"}, {FileModeRole, "mode"}, {FileNameRole, "fileName"}, {FileSizeRole, "fileSize"}, {DateLabelRole, "dateLabel"}, {HeaderRole, "header"}, {FilePercentRole, "filePercent"}, {FilePathRole, "filePath"}};
+  return {{Qt::DisplayRole, "display"}, {TypeRole, "type"}, {UserIdRole, "userId"}, {UserNameRole, "userName"}, {TimeRole, "time"}, {TextRole, "text"}, {FontRole, "font"}, {ColorRole, "color"}, {AvatarRole, "avatar"}, {GroupedRole, "isGrouped"}, {FileRole, "isFile"}, {OwnRole, "isOwn"}, {PreviewRole, "preview"}, {IdRole, "id"}, {FileOpRole, "fileOp"}, {FileModeRole, "mode"}, {FileNameRole, "fileName"}, {FileSizeRole, "fileSize"}, {DateLabelRole, "dateLabel"}, {HeaderRole, "header"}, {FilePercentRole, "filePercent"}, {FilePathRole, "filePath"}, {FileSpeedRole, "fileSpeed"}};
 }
 
 int ChatMessageModel::appendMessageLog(MessageType type, QString* lpszUserId, QString* lpszUserName,
@@ -292,6 +294,19 @@ void ChatMessageModel::updateFileDetails(FileMode mode, const QString& fileId, q
     if(pos >= 0) {
       const qint64 size = xml.data(XN_FILESIZE).toLongLong();
       const int percent = size > 0 ? int(qMin<qint64>(100, pos * 100 / size)) : 0;
+      //  Measured speed between two progress reports (bytes/s), shown on the card.
+      const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+      const qint64 prevPos = xml.data(QStringLiteral("filepos")).toLongLong();
+      const qint64 prevT = xml.data(QStringLiteral("filet")).toLongLong();
+      if(prevT > 0 && nowMs > prevT && pos >= prevPos) {
+        xml.removeData(QStringLiteral("filespeed"));
+        xml.addData(QStringLiteral("filespeed"), QString::number((pos - prevPos) * 1000 / (nowMs - prevT)));
+        changed = true;
+      }
+      xml.removeData(QStringLiteral("filepos"));
+      xml.addData(QStringLiteral("filepos"), QString::number(pos));
+      xml.removeData(QStringLiteral("filet"));
+      xml.addData(QStringLiteral("filet"), QString::number(nowMs));
       if(percent != xml.data(QStringLiteral("filepercent")).toInt()) {
         xml.removeData(QStringLiteral("filepercent"));
         xml.addData(QStringLiteral("filepercent"), QString::number(percent));
@@ -308,7 +323,7 @@ void ChatMessageModel::updateFileDetails(FileMode mode, const QString& fileId, q
     msg.message = xml;
     messageLog[i] = msg;
     const QModelIndex idx = index(i, 0);
-    emit dataChanged(idx, idx, {TextRole, Qt::DisplayRole, FileOpRole, FilePercentRole, FilePathRole});
+    emit dataChanged(idx, idx, {TextRole, Qt::DisplayRole, FileOpRole, FilePercentRole, FilePathRole, FileSpeedRole});
     return;
   }
 }
