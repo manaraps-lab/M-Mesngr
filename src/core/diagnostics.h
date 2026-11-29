@@ -12,6 +12,8 @@
 #include <QGuiApplication>
 #include <QStyleHints>
 #include "definitions.h"
+#include "discoveryranges.h"
+#include <QCoreApplication>
 #include "lmclogging.h"
 #include "settings.h"
 
@@ -28,6 +30,11 @@ inline QString report() {
     << (QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark ? "dark" : "light") << "\n";
   t << "Log file: " << (LmcLogging::fileName().isEmpty() ? QStringLiteral("off") : LmcLogging::fileName()) << "\n\n";
 
+  t << "Discovery ranges file (next to the program): " << QCoreApplication::applicationDirPath() << "/networks.txt\n";
+  t << "Discovery ranges file (per user): " << DiscoveryRanges::userFilePath() << "\n";
+  t << "Discovery ranges in use: "
+    << (DiscoveryRanges::readFile(QCoreApplication::applicationDirPath() + "/networks.txt").size() +
+        DiscoveryRanges::readFile(DiscoveryRanges::userFilePath()).size()) << " entries in files\n\n";
   t << "Network interfaces (running, non-loopback):\n";
   for(const QNetworkInterface& ni : QNetworkInterface::allInterfaces()) {
     const auto f = ni.flags();

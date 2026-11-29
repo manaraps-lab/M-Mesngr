@@ -2,6 +2,8 @@
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
 #include "udpnetwork.h"
+#include <QCoreApplication>
+#include "core/discoveryranges.h"
 #include <QUdpSocket>
 #include <QNetworkAddressEntry>
 #include "core/lmccategories.h"
@@ -37,6 +39,33 @@ void lmcUdpNetwork::init(int nPort) {
       broadcastList.append(address);
   }
   pSettings->endArray();
+  addDiscoveryTargets();
+}
+
+//  Own subnet (so discovery also works where multicast/broadcast is filtered) plus the
+//  ranges listed in the settings ("Discovery/Ranges", comma separated) and in networks.txt
+//  next to the program (one range per line).
+void lmcUdpNetwork::addDiscoveryTargets(void) {
+  QStringList specs;
+  specs << pSettings->value(IDS_DISCOVERY_RANGES).toString().split(',', Qt::SkipEmptyParts);
+  specs << DiscoveryRanges::readFile(QCoreApplication::applicationDirPath() + "/networks.txt");
+  specs << DiscoveryRanges::readFile(DiscoveryRanges::userFilePath());
+  if(!ipAddress.isNull() && !subnetMask.isNull()) {
+    const quint32 mask = subnetMask.toIPv4Address();
+    int prefix = 0;
+    for(quint32 m = mask; m & 0x80000000u; m <<= 1)
+      prefix++;
+    if(prefix >= 22 && prefix <= 30)
+      specs << (QHostAddress(ipAddress.toIPv4Address() & mask).toString() + "/" + QString::number(prefix));
+  }
+  int added = 0;
+  for(const QHostAddress& a : DiscoveryRanges::expand(specs)) {
+    if(a == ipAddress || broadcastList.contains(a))
+      continue;
+    broadcastList.append(a);
+    added++;
+  }
+  qCInfo(lmcNetUdp(), "Discovery: %d direct targets added (%d range entries)", added, int(specs.size()));
 }
 
 void lmcUdpNetwork::start(void) {
@@ -112,6 +141,7 @@ void lmcUdpNetwork::settingsChanged(void) {
       broadcastList.append(address);
   }
   pSettings->endArray();
+  addDiscoveryTargets();
 }
 
 void lmcUdpNetwork::setMulticastInterface(const QNetworkInterface& networkInterface) {
@@ -124,6 +154,7 @@ void lmcUdpNetwork::setIPAddress(const QString& szAddress, const QString& szSubn
   setDefaultBroadcast();
   if(!broadcastList.contains(defBroadcast))
     broadcastList.append(defBroadcast);
+  addDiscoveryTargets();
 }
 
 void lmcUdpNetwork::processPendingDatagrams(void) {

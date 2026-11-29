@@ -17,6 +17,7 @@
 #define IDS_SAVEPATH "Application/SavePath"
 #define IDS_SAVEPATH_VAL QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)
 #define IDS_WINDOWMAIN "Window/Main"
+#define IDS_DISCOVERY_RANGES "Discovery/Ranges"
 #define IDS_ENFORCEPEER "Security/EnforcePeerAddress"
 #define IDS_ENFORCEPEER_VAL false
 #define IDS_SINGLEWINDOW "Window/SingleWindow"

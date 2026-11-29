@@ -49,6 +49,7 @@ private:
   bool startReceiving(void);
   void parseDatagram(QString* lpszAddress, QByteArray& baDatagram);
   void setDefaultBroadcast(void);
+  void addDiscoveryTargets(void);
 
   lmcSettings* pSettings;
   QUdpSocket* pUdpReceiver;

@@ -138,6 +138,11 @@ lmc_add_unit_test(filecipher unit/tst_filecipher.cpp)
 find_package(Qt6 REQUIRED COMPONENTS Network)
 lmc_add_unit_test(transfer unit/tst_transfer.cpp ../tools/loopback.h)
 target_include_directories(tst_transfer PRIVATE ${CMAKE_SOURCE_DIR})
+
+# MANARA: multi-subnet discovery range parsing (header only, needs QtNetwork for QHostAddress).
+lmc_add_unit_test(discoveryranges unit/tst_discoveryranges.cpp)
+target_include_directories(tst_discoveryranges PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(tst_discoveryranges PRIVATE Qt6::Network)
 target_link_libraries(tst_transfer PRIVATE Qt6::Network)
 
 # Aggregate for CI: `cmake --build build --target lmc_unit_tests` builds every
