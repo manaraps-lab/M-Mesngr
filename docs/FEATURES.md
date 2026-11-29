@@ -15,3 +15,8 @@
 | Transfer queue, pause, priorities | NOT done (transfers already run in parallel) | |
 | Optional peer-address check | done, off by default | not on real networks |
 | Real LAN speed | NOT measured | needs two PCs (docs/TEST_TWO_PCS.md) |
+
+## بطاقة الملف في المحادثة (جديد)
+- شريط تقدّم برتقالي حي مع النسبة وزر إلغاء أثناء النقل (يتحدّث مع رسائل التقدّم، أي تقريباً كل ثانية).
+- معاينة مصغّرة للصور (png/jpg/gif/bmp/webp حتى 15MB) بعد اكتمال الاستلام، أو عند الإرسال.
+- لم يُنفَّذ: إيقاف مؤقت/طابور النقل، ونافذة البث ما زالت منفصلة.

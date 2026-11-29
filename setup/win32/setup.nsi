@@ -207,14 +207,14 @@ Section
   WriteRegDWORD HKLM "${UninstKey}" "NoModify" 1
   WriteRegDWORD HKLM "${UninstKey}" "NoRepair" 1  
   
-  ; Inbound allow (private profile): ports vary, so match by program, not by port.
-  DetailPrint "Adding Windows Firewall rules '${ProductName}' (private profile)..."
+  ; Inbound allow (all network profiles): ports vary, so match by program, not by port.
+  DetailPrint "Adding Windows Firewall rules '${ProductName}' (all network profiles)..."
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="${ProductName}"'
   Pop $0
-  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="${ProductName}" dir=in action=allow program="$INSTDIR\${AppExec}" enable=yes profile=private protocol=TCP description="${ProductName} inbound TCP"'
+  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="${ProductName}" dir=in action=allow program="$INSTDIR\${AppExec}" enable=yes profile=any protocol=TCP description="${ProductName} inbound TCP"'
   Pop $0
   DetailPrint "Firewall TCP rule exit code: $0"
-  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="${ProductName}" dir=in action=allow program="$INSTDIR\${AppExec}" enable=yes profile=private protocol=UDP description="${ProductName} inbound UDP"'
+  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="${ProductName}" dir=in action=allow program="$INSTDIR\${AppExec}" enable=yes profile=any protocol=UDP description="${ProductName} inbound UDP"'
   Pop $0
   DetailPrint "Firewall UDP rule exit code: $0"
 

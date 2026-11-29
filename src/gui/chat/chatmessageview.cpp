@@ -129,6 +129,10 @@ void ChatMessageView::appendMessageLog(MessageType type, QString* lpszUserId,
   Q_UNUSED(row);
 }
 
+void ChatMessageView::updateFileDetails(FileMode mode, const QString& fileId, qint64 pos, const QString& path) {
+  chatModel->updateFileDetails(mode, fileId, pos, path);
+}
+
 void ChatMessageView::updateFileMessage(FileMode mode, FileOp op, QString fileId) {
   syncToLayers();
   chatModel->updateFileMessage(mode, op, fileId);

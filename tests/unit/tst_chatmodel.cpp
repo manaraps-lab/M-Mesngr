@@ -65,6 +65,7 @@ private slots:
   void groupingTimeWindow();
   void plainTextJoins();
   void fileFlow();
+  void fileProgressAndPath();
   void folderKeepsType();
   void typingRowShowsAndClears();
   void typingPausedText();
@@ -194,6 +195,24 @@ void TstChatModel::plainTextJoins() {
   QVERIFY(log.contains(QStringLiteral("first")));
   QVERIFY(log.contains(QStringLiteral("second")));
   QVERIFY(log.indexOf(QStringLiteral("first")) < log.indexOf(QStringLiteral("second")));
+}
+
+void TstChatModel::fileProgressAndPath() {
+  ChatMessageModel model;
+  QString jack = QStringLiteral("jack");
+  QString jackName = QStringLiteral("Jack");
+  XmlMessage f = fileRequest(QStringLiteral("fid9"), QStringLiteral("pic.png"));
+  QCOMPARE(model.appendMessageLog(MT_File, &jack, &jackName, &f), 0);
+  QCOMPARE(model.index(0, 0).data(ChatMessageModel::FilePercentRole).toInt(), 0);
+  model.updateFileDetails(FM_Receive, QStringLiteral("fid9"), 200000, QString());
+  QCOMPARE(model.index(0, 0).data(ChatMessageModel::FilePercentRole).toInt(), 25);
+  model.updateFileDetails(FM_Receive, QStringLiteral("fid9"), 800000, QStringLiteral("/tmp/x/pic.png"));
+  QCOMPARE(model.index(0, 0).data(ChatMessageModel::FilePercentRole).toInt(), 100);
+  QCOMPARE(model.index(0, 0).data(ChatMessageModel::FilePathRole).toString(), QStringLiteral("/tmp/x/pic.png"));
+  //  Position beyond the size never exceeds 100; unknown ids are ignored.
+  model.updateFileDetails(FM_Receive, QStringLiteral("fid9"), 99999999, QString());
+  QCOMPARE(model.index(0, 0).data(ChatMessageModel::FilePercentRole).toInt(), 100);
+  model.updateFileDetails(FM_Receive, QStringLiteral("nope"), 10, QString());
 }
 
 void TstChatModel::fileFlow() {

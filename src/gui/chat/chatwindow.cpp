@@ -918,6 +918,13 @@ void lmcChatWindow::processFileOp(XmlMessage* pMessage) {
   int fileMode = Helper::indexOf(FileModeNames, FM_Max, pMessage->data(XN_MODE));
   QString fileId = pMessage->data(XN_FILEID);
 
+  //  Local path (image preview) and live progress for the file card.
+  {
+    const QString path = QDir::fromNativeSeparators(pMessage->data(XN_FILEPATH));
+    const qint64 pos = (fileOp == FO_Progress) ? pMessage->data(XN_FILESIZE).toLongLong() : -1;
+    if(!path.isEmpty() || pos >= 0)
+      pMessageLog->updateFileDetails((FileMode)fileMode, fileId, pos, path);
+  }
   switch(fileOp) {
   case FO_Cancel:
   case FO_Accept:

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 LAN Messenger.
+#include <QImageReader>
+#include <QFileInfo>
+#include <QUrl>
 #include "bubbledelegate.h"
 
 #include <QAbstractTextDocumentLayout>
@@ -218,7 +221,39 @@ QString BubbleDelegate::fileCardHtml(const QModelIndex& index) const {
     default:
       break;
     }
-    html += status.toHtmlEscaped();
+    if(op == FO_Accept || op == FO_Progress) {
+      //  Live progress: orange bar plus percent and a cancel link (Qt rich text table, no widgets).
+      const int pct = qBound(0, index.data(ChatMessageModel::FilePercentRole).toInt(), 100);
+      html += QStringLiteral("<table width='100%' cellspacing='0' cellpadding='0'><tr>");
+      if(pct > 0)
+        html += QStringLiteral("<td width='%1%' bgcolor='#F97316' style='font-size:5px'>&nbsp;</td>").arg(pct);
+      if(pct < 100)
+        html += QStringLiteral("<td bgcolor='#D9E0EE' style='font-size:5px'>&nbsp;</td>");
+      html += QStringLiteral("</tr></table>");
+      html += QStringLiteral("%1 &nbsp; %2% &nbsp; <a href='lmc://%3/cancel/%4'>%5</a>")
+                .arg(status.toHtmlEscaped()).arg(pct).arg(kind, fileId, tr("Cancel"));
+    } else {
+      html += status.toHtmlEscaped();
+    }
+  }
+  //  Image preview: local images only, small, scaled down, shown once the file is really there.
+  if(type == MT_File && op != FO_Request && op != FO_Decline && op != FO_Cancel && op != FO_Error && op != FO_Abort &&
+     (fileMode == QLatin1String("send") || op == FO_Complete)) {
+    const QString path = index.data(ChatMessageModel::FilePathRole).toString();
+    static const QStringList imageSuffixes = {"png", "jpg", "jpeg", "gif", "bmp", "webp"};
+    const QFileInfo fi(path);
+    if(!path.isEmpty() && fi.isFile() && fi.size() <= 15 * 1024 * 1024 &&
+       imageSuffixes.contains(fi.suffix().toLower())) {
+      QImageReader reader(path);
+      QSize sz = reader.size();
+      if(sz.isValid() && sz.width() > 0 && sz.height() > 0) {
+        sz.scale(QSize(280, 200), Qt::KeepAspectRatio);
+        if(sz.width() > reader.size().width() || sz.height() > reader.size().height())
+          sz = reader.size();
+        html += QStringLiteral("<br/><img src='%1' width='%2' height='%3'/>")
+                  .arg(QUrl::fromLocalFile(path).toString().toHtmlEscaped()).arg(sz.width()).arg(sz.height());
+      }
+    }
   }
   return html;
 }
@@ -304,7 +339,9 @@ QString BubbleDelegate::contentRev(const QModelIndex& index) const {
     textHash = qHash(text);
   }
   QString avatar = index.data(ChatMessageModel::AvatarRole).toString();
-  QString fileOp = index.data(ChatMessageModel::FileOpRole).toString();
+  QString fileOp = index.data(ChatMessageModel::FileOpRole).toString() + QLatin1Char('#') +
+                   QString::number(index.data(ChatMessageModel::FilePercentRole).toInt()) + QLatin1Char('#') +
+                   index.data(ChatMessageModel::FilePathRole).toString();
   QString user = index.data(ChatMessageModel::UserNameRole).toString();
   QString time = index.data(ChatMessageModel::TimeRole).toDateTime().toString(Qt::ISODate);
   QString dateLabel = dateLabelFor(index);

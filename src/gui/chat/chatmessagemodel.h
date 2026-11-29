@@ -46,7 +46,9 @@ public:
     FileNameRole,
     FileSizeRole,
     DateLabelRole,
-    HeaderRole
+    HeaderRole,
+    FilePercentRole,
+    FilePathRole
   };
 
   explicit ChatMessageModel(QObject* parent = nullptr);
@@ -60,6 +62,8 @@ public:
   int appendMessageLog(MessageType type, QString* lpszUserId, QString* lpszUserName,
                        XmlMessage* pMessage, bool bReload = false);
   void updateFileMessage(FileMode mode, FileOp op, QString fileId);
+  //  Live progress (pos < 0: unchanged) and the local path used for the image preview.
+  void updateFileDetails(FileMode mode, const QString& fileId, qint64 pos, const QString& path);
   void updateUserName(QString* lpszUserId, QString* lpszUserName);
   void updateAvatar(QString* lpszUserId, QString* lpszFilePath);
   void abortPendingFileOperations();

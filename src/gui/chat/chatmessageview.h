@@ -38,6 +38,7 @@ public:
   void appendMessageLog(MessageType type, QString* lpszUserId, QString* lpszUserName,
                         XmlMessage* pMessage, bool bReload = false);
   void updateFileMessage(FileMode mode, FileOp op, QString fileId);
+  void updateFileDetails(FileMode mode, const QString& fileId, qint64 pos, const QString& path);
   void updateUserName(QString* lpszUserId, QString* lpszUserName);
   void updateAvatar(QString* lpszUserId, QString* lpszFilePath);
   void reloadMessageLog();
