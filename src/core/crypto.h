@@ -1,6 +1,8 @@
 ﻿// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
+#include <QHash>
+#include <QSet>
 #include <QMap>
 #include <QDataStream>
 #include <openssl/decoder.h>
@@ -68,6 +70,9 @@ public:
 
   QByteArray generateRSA(const QString& keyFile = QString());
   QString fingerprint(void) const;
+  //  Trust on first use: remembers each peer's key fingerprint in a small file and notes when it changes.
+  void setTrustFile(const QString& path);
+  bool peerKeyChanged(const QString& userId) const { return changedPeers.contains(userId); }
   QByteArray generateAES(QString* lpszUserId, QByteArray& pubKey);
   void retreiveAES(QString* lpszUserId, QByteArray& aesKeyIv);
   bool hasSession(QString* lpszUserId);
@@ -75,6 +80,10 @@ public:
   QByteArray decrypt(QString* lpszUserId, QByteArray& cipherData);
 
   QByteArray publicKey;
+  QString trustFile;
+  QHash<QString, QString> knownPeers;
+  QSet<QString> changedPeers;
+  void notePeerKey(const QString& userId, const QByteArray& pubKey);
 
 private:
   EVP_PKEY* pKey;

@@ -2,6 +2,7 @@
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
 #include "broadcastwindow.h"
+#include <QLabel>
 #include <QToolBar>
 #include <QToolButton>
 #include <QMenu>
@@ -70,6 +71,12 @@ lmcBroadcastWindow::~lmcBroadcastWindow() {
 
 void lmcBroadcastWindow::init(bool connected) {
   createToolBar();
+
+  //  Hint banner of the approved design.
+  QLabel* hint = new QLabel(tr("The message will reach the people you select, if they are online now."), this);
+  hint->setObjectName(QStringLiteral("lblHint"));
+  hint->setWordWrap(true);
+  ui.verticalLayout_3->insertWidget(1, hint);
 
   setWindowIcon(QIcon(IDR_APPICON));
 

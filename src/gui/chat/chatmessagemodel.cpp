@@ -285,8 +285,8 @@ void ChatMessageModel::updateFileMessage(FileMode mode, FileOp op, QString fileI
   }
 }
 
-void ChatMessageModel::setFilePaused(const QString& fileId, bool paused) {
-  const QString tempId = fileTempId(FM_Receive, fileId);
+void ChatMessageModel::setFilePaused(FileMode mode, const QString& fileId, bool paused) {
+  const QString tempId = fileTempId(mode, fileId);
   for(int i = 0; i < messageLog.count(); i++) {
     if(tempId.compare(messageLog.at(i).id) != 0)
       continue;
@@ -431,14 +431,15 @@ bool ChatMessageModel::requestFileAction(const QString& fileId, const QString& a
     outMessage->addData(XN_FILEOP, FileOpNames[FO_Decline]);
     outMessage->addData(XN_FILEID, fileData.data(XN_FILEID));
   } else if(action == QLatin1String("pause") || action == QLatin1String("resume")) {
-    if(!receiveFileMap.contains(fileId))
+    FileMode pm = receiveFileMap.contains(fileId) ? FM_Receive : FM_Send;
+    if(pm == FM_Send && !sendFileMap.contains(fileId))
       return false;
-    fileData = receiveFileMap.value(fileId);
-    outMessage->addData(XN_MODE, FileModeNames[FM_Receive]);
+    fileData = (pm == FM_Receive) ? receiveFileMap.value(fileId) : sendFileMap.value(fileId);
+    outMessage->addData(XN_MODE, FileModeNames[pm]);
     outMessage->addData(XN_FILETYPE, FileTypeNames[FT_Normal]);
     outMessage->addData(XN_FILEOP, FileOpNames[action == QLatin1String("pause") ? FO_Pause : FO_Resume]);
     outMessage->addData(XN_FILEID, fileData.data(XN_FILEID));
-    setFilePaused(fileId, action == QLatin1String("pause"));
+    setFilePaused(pm, fileId, action == QLatin1String("pause"));
     return true;
   } else if(action == QLatin1String("cancel")) {
     fileData = (mode == FM_Receive) ? receiveFileMap.value(fileId) : sendFileMap.value(fileId);

@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
 #pragma once
@@ -30,6 +30,8 @@ public:
 
   void init(void);
   void stop(void);
+  void setPaused(bool pause);
+  bool isPaused(void) const { return paused; }
   //  Connect-back: the receiver could not be dialled (one-way network) and dialled us instead. Takes that
   //  socket over and starts sending at once. False if the transfer already runs on another connection.
   bool adopt(QTcpSocket* reverseSocket);
@@ -75,6 +77,7 @@ private:
   QFile* file;
   QByteArray buffer;
   bool active = false;
+  bool paused = false;
   bool finishing = false;
   bool digestEnabled = false;
   std::unique_ptr<FileDigest> digest;

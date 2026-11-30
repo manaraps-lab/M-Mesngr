@@ -65,7 +65,7 @@ public:
                        XmlMessage* pMessage, bool bReload = false);
   void updateFileMessage(FileMode mode, FileOp op, QString fileId);
   //  Live progress (pos < 0: unchanged) and the local path used for the image preview.
-  void setFilePaused(const QString& fileId, bool paused);
+  void setFilePaused(FileMode mode, const QString& fileId, bool paused);
   void updateFileDetails(FileMode mode, const QString& fileId, qint64 pos, const QString& path);
   void updateUserName(QString* lpszUserId, QString* lpszUserName);
   void updateAvatar(QString* lpszUserId, QString* lpszFilePath);

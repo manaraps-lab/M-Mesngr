@@ -7,6 +7,8 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QCryptographicHash>
+#include <QHash>
+#include <QSet>
 
 // The RSA envelope on the wire is PKCS#1 PEM ("RSA PUBLIC KEY") by design:
 // released peers parse it with a PKCS#1-only reader, so generateRSA keeps
@@ -112,7 +114,42 @@ QByteArray lmcCrypto::generateRSA(const QString& keyFile) {
 //	Accepts PKCS#1 ("RSA PUBLIC KEY", what generateRSA emits and released
 //	peers send) as well as SubjectPublicKeyInfo ("PUBLIC KEY", liberal read).
 //	The sealed envelope stays RSA-OAEP-SHA1 so released peers can open it.
+void lmcCrypto::setTrustFile(const QString& path) {
+  trustFile = path;
+  knownPeers.clear();
+  QFile f(path);
+  if(!f.open(QIODevice::ReadOnly | QIODevice::Text))
+    return;
+  while(!f.atEnd()) {
+    const QString line = QString::fromUtf8(f.readLine()).trimmed();
+    const int eq = line.indexOf(QLatin1Char('='));
+    if(eq > 0)
+      knownPeers.insert(line.left(eq), line.mid(eq + 1));
+  }
+}
+
+void lmcCrypto::notePeerKey(const QString& userId, const QByteArray& pubKey) {
+  if(trustFile.isEmpty() || userId.isEmpty())
+    return;
+  const QString fp = QString::fromLatin1(QCryptographicHash::hash(pubKey, QCryptographicHash::Sha256).toHex());
+  const QString old = knownPeers.value(userId);
+  if(old == fp)
+    return;
+  if(!old.isEmpty()) {
+    changedPeers.insert(userId);
+    qCWarning(lmcCoreLog(), "Key fingerprint of peer %s changed since it was first seen", qPrintable(userId));
+  }
+  knownPeers.insert(userId, fp);
+  QDir().mkpath(QFileInfo(trustFile).absolutePath());
+  QFile f(trustFile);
+  if(f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+    for(auto it = knownPeers.constBegin(); it != knownPeers.constEnd(); ++it)
+      f.write((it.key() + QLatin1Char('=') + it.value() + QLatin1Char('\n')).toUtf8());
+  }
+}
+
 QByteArray lmcCrypto::generateAES(QString* lpszUserId, QByteArray& pubKey) {
+  notePeerKey(*lpszUserId, pubKey);
   EVP_PKEY* peerKey = NULL;
   OSSL_DECODER_CTX* dctx = OSSL_DECODER_CTX_new_for_pkey(
     &peerKey, "PEM", NULL, "RSA", OSSL_KEYMGMT_SELECT_PUBLIC_KEY, NULL, NULL);

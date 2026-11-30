@@ -193,7 +193,26 @@ void lmcTcpNetwork::initSendFile(QString* lpszReceiverId, QString* lpszAddress, 
          senderDigest ? "on" : "off", xmlMessage.data(XN_FILEKEY).isEmpty() ? "off" : "on");
   connect(sender, &FileSender::progressUpdated, this, &lmcTcpNetwork::update);
   sendList.prepend(sender);
-  sender->init();
+  //  At most kMaxActiveSends files go out at once; the others wait their turn in order.
+  if(activeSends() < kMaxActiveSends)
+    sender->init();
+  else
+    sendQueue.append(sender);
+}
+
+int lmcTcpNetwork::activeSends(void) const {
+  int n = 0;
+  for(FileSender* s : sendList)
+    if(!sendQueue.contains(s))
+      n++;
+  return n;
+}
+
+void lmcTcpNetwork::startQueuedSends(void) {
+  while(!sendQueue.isEmpty() && activeSends() < kMaxActiveSends) {
+    FileSender* next = sendQueue.takeFirst();
+    next->init();
+  }
 }
 
 void lmcTcpNetwork::initReceiveFile(QString* lpszSenderId, QString* lpszAddress, QString* lpszData) {
@@ -238,6 +257,12 @@ void lmcTcpNetwork::fileOperation(FileMode mode, QString* lpszUserId, QString* l
     case FO_Abort:
       sender->stop();
       removeSender(sender);
+      break;
+    case FO_Pause:
+      sender->setPaused(true);
+      break;
+    case FO_Resume:
+      sender->setPaused(false);
       break;
     }
   } else {
@@ -511,8 +536,12 @@ FileReceiver* lmcTcpNetwork::getReceiver(QString id, QString userId) {
 
 void lmcTcpNetwork::removeSender(FileSender* pSender) {
   int index = sendList.indexOf(pSender);
+  if(index < 0)
+    return;
   FileSender* sender = sendList.takeAt(index);
+  sendQueue.removeAll(sender);
   sender->deleteLater(); // deleting later is generally safer
+  startQueuedSends();
 }
 
 void lmcTcpNetwork::removeReceiver(FileReceiver* pReceiver) {

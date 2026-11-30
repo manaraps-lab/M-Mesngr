@@ -176,3 +176,5 @@ QWidget#TransferWindow QPushButton#btnClear:hover, QWidget#TransferWindow QPushB
 QWidget#TransferWindow QPushButton#btnFilterTab { background: transparent; color: #AEBBDA; border: none; border-radius: 12px; padding: 7px 18px; font-weight: 600; }
 QWidget#TransferWindow QPushButton#btnFilterTab:hover { background: #1B2A55; }
 QWidget#TransferWindow QPushButton#btnFilterTab:checked { background: #3E78D6; color: #FFFFFF; }
+
+QWidget#BroadcastWindow QLabel#lblHint { background: #14224A; border: 1px solid #2A3F7A; border-radius: 12px; color: #D6E3FF; padding: 8px 12px; }

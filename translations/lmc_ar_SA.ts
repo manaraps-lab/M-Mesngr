@@ -893,6 +893,10 @@
 <context>
     <name>lmcBroadcastWindow</name>
     <message>
+        <source>The message will reach the people you select, if they are online now.</source>
+        <translation>ستصل الرسالة إلى من تحدّدهم من الأشخاص المتصلين الآن.</translation>
+    </message>
+    <message>
         <source>Send Broadcast Message</source>
         <translation>ارسال رسالة بث</translation>
     </message>
@@ -1691,8 +1695,8 @@ File may not exist, or may not be compatible with this version of %2.</source>
 <context>
     <name>lmcUpdateWindow</name>
     <message>
-        <source>Automatic update checking is not available yet. Get new versions from the project releases page.</source>
-        <translation>فحص التحديثات التلقائي غير متاح بعد. احصل على الإصدارات الجديدة من صفحة إصدارات المشروع.</translation>
+        <source>No published version was found online yet.</source>
+        <translation>لا توجد نسخة منشورة على الإنترنت حتى الآن.</translation>
     </message>
     <message>
         <source>%1 updates</source>
@@ -1707,8 +1711,8 @@ File may not exist, or may not be compatible with this version of %2.</source>
         <translation>هناك خطا اثناء التحقق من التحديثات.</translation>
     </message>
     <message>
-        <source>The new version %1 is available on %2 web site.</source>
-        <translation>النسخة الجديدة %1 متوفرة على موقع %2.</translation>
+        <source>The new version %1 is available. &lt;a href=&quot;%2&quot;&gt;Download it&lt;/a&gt;.</source>
+        <translation>النسخة الجديدة %1 متوفرة. &lt;a href=&quot;%2&quot;&gt;حمّلها من هنا&lt;/a&gt;.</translation>
     </message>
     <message>
         <source>You have the latest version of %1.</source>

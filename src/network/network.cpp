@@ -66,6 +66,8 @@ void lmcNetwork::start(void) {
   pCrypto->generateRSA(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
                        QStringLiteral("/identity.pem"));
   pSettings->setValue(QStringLiteral("Identity/Fingerprint"), pCrypto->fingerprint());
+  pCrypto->setTrustFile(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
+                        QStringLiteral("/known_peers.txt"));
 
   pTimer = new QTimer(this);
   connect(pTimer, &QTimer::timeout, this, &lmcNetwork::timer_timeout);

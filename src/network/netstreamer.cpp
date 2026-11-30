@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
 #include <QDir>
@@ -183,8 +183,16 @@ void FileSender::fail(void) {
 
 //  Moves file data into the socket until the write queue is full or the file
 //  has been read completely.
+void FileSender::setPaused(bool pause) {
+  if(paused == pause)
+    return;
+  paused = pause;
+  if(!paused && active)
+    pump();
+}
+
 void FileSender::pump(void) {
-  while(active && socket->bytesToWrite() < kHighWater) {
+  while(active && !paused && socket->bytesToWrite() < kHighWater) {
     qint64 remaining = fileSize - sentBytes;
     if(remaining <= 0) {
       //  Whole file is read from disk, but bytes may still sit in socket
@@ -546,7 +554,7 @@ void FileReceiver::timer_timeout(void) {
     numTimeOuts = 0;
   } else {
     numTimeOuts++;
-    if(numTimeOuts > 20) {
+    if(numTimeOuts > 400) {  // ~10 minutes: a sender may be paused on purpose
       QString data;
       emit progressUpdated(FM_Receive, FO_Error, type, &id, &peerId, &data);
       stop();

@@ -3,8 +3,15 @@
 // Copyright (c) 2026 LAN Messenger.
 #include "updatewindow.h"
 #include <QGuiApplication>
+#include <QApplication>
 #include <QScreen>
 #include <QKeyEvent>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QUrl>
 #include "ui_updatewindow.h"
 #include "core/shared.h"
 #include "messaging/xmlmessage.h"
@@ -121,16 +128,45 @@ void lmcUpdateWindow::setUIText(void) {
   QString title = tr("%1 updates");
   setWindowTitle(title.arg(lmcStrings::appName()));
 
+  ui->lblOutput->setTextFormat(Qt::RichText);
+  ui->lblOutput->setOpenExternalLinks(true);
   ui->lblOutput->setText(getStatusMessage());
 }
 
 void lmcUpdateWindow::checkForUpdates() {
-  // MANARA has no update server yet, and the inherited address belongs to
-  // another project, so no request is sent. Updates come from the releases
-  // page of the project repository.
-  status = US_Unavailable;
+  //  Asks the public releases of the project repository for the newest tag. Nothing about this
+  //  device is sent; if no release is published yet the answer is simply "unavailable".
+  status = US_Check;
   setUIText();
-  ui->btnRecheck->setEnabled(true);
+  ui->btnRecheck->setEnabled(false);
+
+  static QNetworkAccessManager* nam = new QNetworkAccessManager(qApp);
+  QNetworkRequest req(QUrl(QStringLiteral("https://api.github.com/repos/manaraps-lab/M-Mesngr/releases/latest")));
+  req.setRawHeader("Accept", "application/vnd.github+json");
+  req.setRawHeader("User-Agent", "MANARA-Messenger");
+  req.setTransferTimeout(10000);
+  QNetworkReply* reply = nam->get(req);
+  connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+    reply->deleteLater();
+    const int code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if(code == 404) {
+      status = US_Unavailable;
+    } else if(reply->error() != QNetworkReply::NoError) {
+      status = US_Error;
+    } else {
+      QString tag = QJsonDocument::fromJson(reply->readAll()).object().value(QStringLiteral("tag_name")).toString();
+      if(tag.startsWith(QLatin1Char('v'), Qt::CaseInsensitive))
+        tag.remove(0, 1);
+      if(tag.isEmpty()) {
+        status = US_Unavailable;
+      } else {
+        webVersion = tag;
+        status = Helper::compareVersions(webVersion, QString(IDA_VERSION)) > 0 ? US_New : US_Latest;
+      }
+    }
+    setUIText();
+    ui->btnRecheck->setEnabled(true);
+  });
 }
 
 QString lmcUpdateWindow::getStatusMessage(void) {
@@ -138,7 +174,7 @@ QString lmcUpdateWindow::getStatusMessage(void) {
 
   switch(status) {
   case US_Unavailable:
-    message = tr("Automatic update checking is not available yet. Get new versions from the project releases page.");
+    message = tr("No published version was found online yet.");
     break;
   case US_Check:
     message = tr("Launching an update request...");
@@ -147,7 +183,8 @@ QString lmcUpdateWindow::getStatusMessage(void) {
     message = tr("An error occured while checking for updates.");
     break;
   case US_New:
-    message = tr("The new version %1 is available on %2 web site.").arg(webVersion, lmcStrings::appName());
+    message = tr("The new version %1 is available. <a href=\"%2\">Download it</a>.")
+                .arg(webVersion.toHtmlEscaped(), QStringLiteral("https://github.com/manaraps-lab/M-Mesngr/releases/latest"));
     break;
   case US_Latest:
     message = tr("You have the latest version of %1.").arg(lmcStrings::appName());

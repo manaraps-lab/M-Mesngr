@@ -234,10 +234,11 @@ QString BubbleDelegate::fileCardHtml(const QModelIndex& index) const {
       const QString speed = bps > 0 ? QStringLiteral(" &nbsp; %1/s").arg(Helper::formatSize(bps).toHtmlEscaped()) : QString();
       const bool paused = index.data(ChatMessageModel::FilePausedRole).toBool();
       QString pauseLink;
-      if(fileMode == QLatin1String("receive"))
+      {
         pauseLink = QStringLiteral("<a href='lmc://%1/%2/%3'>%4</a> &nbsp; ")
                       .arg(kind, paused ? QStringLiteral("resume") : QStringLiteral("pause"), fileId,
                            paused ? tr("Resume") : tr("Pause"));
+      }
       html += QStringLiteral("%1 &nbsp; %2%%3 &nbsp; %7<a href='lmc://%4/cancel/%5'>%6</a>")
                 .arg((paused ? tr("Paused") : status).toHtmlEscaped()).arg(pct).arg(paused ? QString() : speed, kind, fileId, tr("Cancel"), pauseLink);
     } else {

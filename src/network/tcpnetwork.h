@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
 #pragma once
@@ -67,6 +67,10 @@ private:
 
   QTcpServer* server;
   QList<FileSender*> sendList;
+  QList<FileSender*> sendQueue;  // created but waiting for a free slot
+  static const int kMaxActiveSends = 3;
+  int activeSends(void) const;
+  void startQueuedSends(void);
   QList<FileReceiver*> receiveList;
   QMap<QString, MsgStream*> messageMap;
   void addConnectionNow(QString* lpszUserId, QString* lpszAddress, int nPort);

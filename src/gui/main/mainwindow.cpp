@@ -1021,7 +1021,6 @@ void lmcMainWindow::createMainMenu(void) {
   pHelpMenu->addSeparator();
   updateAction = ActionHelper::createAction(pHelpMenu, "Check for &Updates", this,
                                             &lmcMainWindow::updateAction_triggered);
-  updateAction->setVisible(false);  // no update server for this product (see updatewindow.cpp)
   diagnosticsAction = ActionHelper::createAction(pHelpMenu, "Save &Diagnostics Report...", this,
                                                  &lmcMainWindow::diagnosticsAction_triggered);
   aboutAction = ActionHelper::createAction(pHelpMenu, "&About", this, &lmcMainWindow::trayAboutAction_triggered,
