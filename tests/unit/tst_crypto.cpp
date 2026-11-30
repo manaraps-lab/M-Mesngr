@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+﻿// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 LAN Messenger.
 // Unit tests for lmcCrypto (message-level crypto over plain TCP).
 
@@ -118,6 +118,7 @@ class TstCrypto : public QObject {
 
 private slots:
   void publicKeyIsPkcs1(void);
+  void identityKeyIsStable(void);
   void handshakeBothDirections(void);
   void payloadMatrix_data(void);
   void payloadMatrix(void);
@@ -139,6 +140,22 @@ void TstCrypto::publicKeyIsPkcs1(void) {
   const QByteArray pub = crypto.generateRSA();
   QVERIFY2(!pub.isEmpty(), "generateRSA returned empty key");
   QVERIFY2(pub.startsWith("-----BEGIN RSA PUBLIC KEY-----"), "public key is not PKCS#1");
+}
+
+void TstCrypto::identityKeyIsStable(void) {
+  QTemporaryDir dir;
+  const QString file = dir.filePath("sub/identity.pem");
+  lmcCrypto first;
+  QByteArray pub1 = first.generateRSA(file);
+  QVERIFY(!pub1.isEmpty());
+  QVERIFY(QFile::exists(file));
+  lmcCrypto second;
+  QByteArray pub2 = second.generateRSA(file);
+  QCOMPARE(pub2, pub1);
+  QCOMPARE(second.fingerprint(), first.fingerprint());
+  QCOMPARE(first.fingerprint().length(), 4 * 8 + 7);
+  lmcCrypto other;
+  QVERIFY(other.generateRSA() != pub1);
 }
 
 void TstCrypto::handshakeBothDirections(void) {

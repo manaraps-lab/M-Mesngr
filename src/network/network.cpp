@@ -2,6 +2,7 @@
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
 #include "network.h"
+#include <QStandardPaths>
 #include <QTimer>
 #include <QNetworkAddressEntry>
 #include <QHostAddress>
@@ -62,7 +63,9 @@ void lmcNetwork::init(XmlMessage* pInitParams) {
 
 void lmcNetwork::start(void) {
   qCInfo(lmcNet(), "Network started");
-  pCrypto->generateRSA();
+  pCrypto->generateRSA(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
+                       QStringLiteral("/identity.pem"));
+  pSettings->setValue(QStringLiteral("Identity/Fingerprint"), pCrypto->fingerprint());
 
   pTimer = new QTimer(this);
   connect(pTimer, &QTimer::timeout, this, &lmcNetwork::timer_timeout);

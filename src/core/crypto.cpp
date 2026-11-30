@@ -3,6 +3,10 @@
 // Copyright (c) 2026 LAN Messenger.
 #include "core/lmccategories.h"
 #include "crypto.h"
+#include <QFile>
+#include <QDir>
+#include <QFileInfo>
+#include <QCryptographicHash>
 
 // The RSA envelope on the wire is PKCS#1 PEM ("RSA PUBLIC KEY") by design:
 // released peers parse it with a PKCS#1-only reader, so generateRSA keeps
@@ -25,20 +29,63 @@ lmcCrypto::~lmcCrypto(void) {
 //	The public key stays PKCS#1 PEM ("RSA PUBLIC KEY"): released peers parse
 //	the wire format with a PKCS#1-only reader, so the bytes must not change
 //	even though key generation is EVP_PKEY now.
-QByteArray lmcCrypto::generateRSA(void) {
-  EVP_PKEY_CTX* kctx = EVP_PKEY_CTX_new_from_name(NULL, "RSA", NULL);
-  BIGNUM* bn = BN_new();
+QByteArray lmcCrypto::generateRSA(const QString& keyFile) {
   EVP_PKEY* key = NULL;
-  if(kctx == NULL || bn == NULL || BN_set_word(bn, exponent) != 1 ||
-     EVP_PKEY_keygen_init(kctx) != 1 || EVP_PKEY_CTX_set_rsa_keygen_bits(kctx, bits) != 1 ||
-     EVP_PKEY_CTX_set1_rsa_keygen_pubexp(kctx, bn) != 1 || EVP_PKEY_generate(kctx, &key) != 1) {
-    qCCritical(lmcCoreLog(), "RSA key generation failed");
+  bool loaded = false;
+
+  //	A saved identity key keeps this device's fingerprint stable across restarts.
+  if(!keyFile.isEmpty()) {
+    QFile f(keyFile);
+    if(f.open(QIODevice::ReadOnly)) {
+      QByteArray pem = f.readAll();
+      f.close();
+      BIO* rbio = BIO_new_mem_buf(pem.constData(), pem.size());
+      OSSL_DECODER_CTX* dctx =
+        OSSL_DECODER_CTX_new_for_pkey(&key, "PEM", NULL, "RSA", OSSL_KEYMGMT_SELECT_KEYPAIR, NULL, NULL);
+      if(rbio != NULL && dctx != NULL && OSSL_DECODER_from_bio(dctx, rbio) == 1 && key != NULL)
+        loaded = true;
+      else if(key != NULL) {
+        EVP_PKEY_free(key);
+        key = NULL;
+      }
+      OSSL_DECODER_CTX_free(dctx);
+      BIO_free_all(rbio);
+    }
+  }
+
+  if(!loaded) {
+    EVP_PKEY_CTX* kctx = EVP_PKEY_CTX_new_from_name(NULL, "RSA", NULL);
+    BIGNUM* bn = BN_new();
+    if(kctx == NULL || bn == NULL || BN_set_word(bn, exponent) != 1 ||
+       EVP_PKEY_keygen_init(kctx) != 1 || EVP_PKEY_CTX_set_rsa_keygen_bits(kctx, bits) != 1 ||
+       EVP_PKEY_CTX_set1_rsa_keygen_pubexp(kctx, bn) != 1 || EVP_PKEY_generate(kctx, &key) != 1) {
+      qCCritical(lmcCoreLog(), "RSA key generation failed");
+      BN_free(bn);
+      EVP_PKEY_CTX_free(kctx);
+      return QByteArray();
+    }
     BN_free(bn);
     EVP_PKEY_CTX_free(kctx);
-    return QByteArray();
+
+    if(!keyFile.isEmpty()) {
+      BIO* wbio = BIO_new(BIO_s_mem());
+      OSSL_ENCODER_CTX* wctx =
+        OSSL_ENCODER_CTX_new_for_pkey(key, OSSL_KEYMGMT_SELECT_KEYPAIR, "PEM", "PrivateKeyInfo", NULL);
+      if(wbio != NULL && wctx != NULL && OSSL_ENCODER_to_bio(wctx, wbio) == 1) {
+        char* pem = NULL;
+        const long len = BIO_get_mem_data(wbio, &pem);
+        QFile out(keyFile);
+        QDir().mkpath(QFileInfo(keyFile).absolutePath());
+        if(out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+          out.write(pem, len);
+          out.close();
+          out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        }
+      }
+      OSSL_ENCODER_CTX_free(wctx);
+      BIO_free_all(wbio);
+    }
   }
-  BN_free(bn);
-  EVP_PKEY_CTX_free(kctx);
 
   BIO* bio = BIO_new(BIO_s_mem());
   OSSL_ENCODER_CTX* ectx =
@@ -246,4 +293,16 @@ QByteArray lmcCrypto::decrypt(QString* lpszUserId, QByteArray& cipherData) {
   qCCritical(lmcCoreLog(), "Message decryption failed");
   free(outBuffer);
   return QByteArray();
+}
+
+
+//	Short, readable identity of this device's public key (SHA-256, first 16 bytes, grouped).
+QString lmcCrypto::fingerprint(void) const {
+  if(publicKey.isEmpty())
+    return QString();
+  const QByteArray h = QCryptographicHash::hash(publicKey, QCryptographicHash::Sha256).left(16).toHex().toUpper();
+  QStringList parts;
+  for(int i = 0; i < h.size(); i += 4)
+    parts << QString::fromLatin1(h.mid(i, 4));
+  return parts.join(QLatin1Char('-'));
 }

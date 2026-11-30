@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+﻿// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
 #include "aboutdialog.h"
@@ -64,7 +64,14 @@ void lmcAboutDialog::setUIText(void) {
                                   QSysInfo::productVersion()));
 
   QString description(lmcStrings::appDesc().toHtmlEscaped().replace("\n", "<br>") + "<br><br>");
-  description.append(QString(IDA_COPYRIGHT).toHtmlEscaped() + "<br><a href=\"" IDA_DOMAIN "\">" IDA_DOMAIN_HOST "</a>");
+  description.append(QString(IDA_COPYRIGHT).toHtmlEscaped());
+  {
+    lmcSettings idSettings;
+    const QString fp = idSettings.value(QStringLiteral("Identity/Fingerprint")).toString();
+    if(!fp.isEmpty())
+      description.append(QStringLiteral("<br><br>") + tr("Device fingerprint:").toHtmlEscaped() +
+                         QStringLiteral("<br><span dir=\"ltr\"><b>") + fp.toHtmlEscaped() + QStringLiteral("</b></span>"));
+  }
   ui.lblDescription->setTextFormat(Qt::RichText);
   ui.lblDescription->setTextInteractionFlags(Qt::LinksAccessibleByMouse | Qt::TextSelectableByMouse);
   ui.lblDescription->setOpenExternalLinks(true);

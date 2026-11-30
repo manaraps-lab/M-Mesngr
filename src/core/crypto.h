@@ -66,7 +66,8 @@ public:
   lmcCrypto(void);
   ~lmcCrypto(void);
 
-  QByteArray generateRSA(void);
+  QByteArray generateRSA(const QString& keyFile = QString());
+  QString fingerprint(void) const;
   QByteArray generateAES(QString* lpszUserId, QByteArray& pubKey);
   void retreiveAES(QString* lpszUserId, QByteArray& aesKeyIv);
   bool hasSession(QString* lpszUserId);

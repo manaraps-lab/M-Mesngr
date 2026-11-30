@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-3.0-or-later
+﻿; SPDX-License-Identifier: GPL-3.0-or-later
 ; Copyright (c) 2010 - 2011 Dilip Radhakrishnan.
 ; Copyright (c) 2026 LAN Messenger.
 
@@ -228,6 +228,8 @@ Section
   ;  0 SW_SHOWNORMAL "" "Start ${ProductName} in loopback mode."
   CreateShortCut "${StartMenuDir}\Uninstall ${ProductName}.lnk" "$INSTDIR\${Uninstaller}" "" "$INSTDIR\${Uninstaller}" \
     0 SW_SHOWNORMAL "" "Uninstall ${ProductName}"
+  CreateShortCut "$DESKTOP\${ProductName}.lnk" "$INSTDIR\${AppExec}" "" "$INSTDIR\${AppExec}" \
+    0 SW_SHOWNORMAL "" "${ProductName}"
   SetShellVarContext current
 
 SectionEnd
@@ -243,6 +245,7 @@ Section "Uninstall"
   ;Delete Start menu shortcuts
   DetailPrint "Removing Start menu shortcuts"
   SetShellVarContext all
+  Delete "$DESKTOP\${ProductName}.lnk"
   Delete "${StartMenuDir}\*.*"
   RMDir "${StartMenuDir}"
   SetShellVarContext current

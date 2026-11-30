@@ -78,7 +78,7 @@ SetCompressor lzma
 ;Pages
 
   !define MUI_WELCOMEPAGE_TITLE_3LINES
-  !define MUI_WELCOMEPAGE_TITLE "مرحباً بك في منارة"
+  !define MUI_WELCOMEPAGE_TITLE "مرحباً بك في ${ProductName}"
   !define MUI_WELCOMEPAGE_TEXT "سيقوم هذا المعالج بتثبيت ${ProductName} على جهازك بخطوات بسيطة.$\r$\n$\r$\nيعمل البرنامج على الشبكة المحلية دون خادم ودون أي إعداد."
   !insertmacro MUI_PAGE_WELCOME
   !insertmacro MUI_PAGE_DIRECTORY
@@ -160,6 +160,7 @@ Section "Uninstall"
   ;Delete Start menu shortcuts
   DetailPrint "Removing Start menu shortcuts"
   SetShellVarContext all
+  Delete "$DESKTOP\${ProductName}.lnk"
   Delete "${StartMenuDir}\*.*"
   RMDir "${StartMenuDir}"
   SetShellVarContext current
@@ -438,6 +439,8 @@ SectionEnd
       0 SW_SHOWNORMAL "" "${ProductName}"
     CreateShortCut "${StartMenuDir}\Uninstall ${ProductName}.lnk" "$INSTDIR\${Uninstaller}" "" "$INSTDIR\${Uninstaller}" \
       0 SW_SHOWNORMAL "" "Uninstall ${ProductName}"
+    CreateShortCut "$DESKTOP\${ProductName}.lnk" "$INSTDIR\${AppExec}" "" "$INSTDIR\${AppExec}" \
+      0 SW_SHOWNORMAL "" "${ProductName}"
     SetShellVarContext current
 
     StrCpy $InstallDone 1
@@ -471,12 +474,14 @@ SectionEnd
     SetOutPath $PLUGINSDIR
     File "package\frames\*.bmp"
 
-    ${NSD_CreateBitmap} 94u 0u 113u 97u ""
+    SetCtlColors $AnimPage "" 0xFFFFFF
+    ${NSD_CreateBitmap} 100u 2u 100u 82u ""
     Pop $hFrameCtl
-    ${NSD_CreateLabel} 0u 100u 100% 10u "جارٍ نسخ الملفات وتجهيز البرنامج..."
+    ${NSD_CreateLabel} 0u 90u 100% 11u "جارٍ نسخ الملفات وتجهيز البرنامج..."
     Pop $hStatus
+    SetCtlColors $hStatus 0x4A5675 0xFFFFFF
     ${NSD_AddStyle} $hStatus 0x1
-    ${NSD_CreateProgressBar} 40u 114u 220u 8u ""
+    ${NSD_CreateProgressBar} 50u 108u 200u 7u ""
     Pop $hProgress
     ${NSD_AddStyle} $hProgress 0x8
     SendMessage $hProgress 0x40A 1 40

@@ -90,7 +90,6 @@ void lmcHelpWindow::setUIText(void) {
   const QString networkLink = docsLink + QStringLiteral("/install-linux#firewall");
 #endif
   const QString issuesLink = QStringLiteral(IDA_ISSUES_URL);
-  const QString repoLink = QStringLiteral(IDA_REPO_URL);
 
   QString html = tr(
     "<html>"
@@ -122,9 +121,9 @@ void lmcHelpWindow::setUIText(void) {
     "You can help MANARA Messenger by testing it, translating it, and reporting what you find."
     "</p>"
     "<p>"
-    "MANARA Messenger is free software based on LAN Messenger. Source code: <a href='%4'>project page</a>."
+    "MANARA Messenger is free software based on LAN Messenger."
     "</p>"
     "</body>"
     "</html>");
-  ui.txtHelp->setHtml(html.arg(docsLink, networkLink, issuesLink, repoLink));
+  ui.txtHelp->setHtml(html.arg(docsLink, networkLink, issuesLink));
 }
