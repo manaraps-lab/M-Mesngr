@@ -102,6 +102,12 @@ void lmcMessaging::prepareFile(MessageType type, qint64 msgId, bool retry, QStri
     szMessage = pMessage->toString();
     pNetwork->fileOperation((FileMode)fileMode, &user->id, &szMessage);
     break;
+  case FO_Pause:
+  case FO_Resume:
+    //  Local only: the receiver stops/starts reading, the peer is not told.
+    szMessage = pMessage->toString();
+    pNetwork->fileOperation((FileMode)fileMode, &user->id, &szMessage);
+    break;
   }
 }
 

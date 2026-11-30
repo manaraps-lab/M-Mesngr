@@ -33,6 +33,8 @@ public:
   QString physicalAddress(void);
   void setLocalId(QString* lpszLocalId);
   void sendBroadcast(QString* lpszData);
+  void learnSubnets(const QString& csv);
+  QString knownSubnets() const;
   void addConnection(QString* lpszUserId, QString* lpszAddress, int nPort = 0);
   int tcpServerPort(void) const;
   void sendMessage(QString* lpszReceiverId, QString* lpszAddress, QString* lpszData);

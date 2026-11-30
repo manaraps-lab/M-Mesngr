@@ -101,6 +101,8 @@ public:
   void dialBack(const QString& localId);
   bool hasSocket() const { return socket != NULL; }
   void stop(void);
+  void setPaused(bool pause);
+  bool isPaused(void) const { return paused; }
   //  Expect a SHA-256 trailer after the file bytes and verify it. A corrupted
   //  file is deleted and reported as an error, never as complete.
   void setDigestEnabled(bool enabled);
@@ -155,6 +157,7 @@ private:
   std::unique_ptr<FileCipher> cipher;
   QByteArray encIn;  //  encrypted bytes received but not yet a whole record
   QTimer* timer;
+  bool paused = false;
   int numTimeOuts;
   qint64 lastPosition;
 };

@@ -38,6 +38,7 @@ private slots:
   void wrongKeyIsAnError();
   void connectBackDeliversTheFile();
   void throughput();
+  void pauseHoldsAndResumeCompletes();
   void resumeContinuesAPartialFile();
   void resumeRejectsAWrongPartial();
   void interruptedTransferCanBeResumed();
@@ -126,6 +127,33 @@ void TstTransfer::withDigestArrivesIntact() {
   QVERIFY(r.first.done);
   QCOMPARE(int(r.first.op), int(FO_Complete));
   QCOMPARE(QFileInfo(dst).size(), size);
+  QCOMPARE(FileDigest::ofFile(dst), FileDigest::ofFile(src));
+}
+
+void TstTransfer::pauseHoldsAndResumeCompletes() {
+  const qint64 size = 96LL * 1024 * 1024;
+  QString src = makeFile("pause.bin", size), dst = dir.filePath("pause.out");
+  QFile::remove(dst);
+  const QString id(32, 'b');
+  LoopbackServer server;
+  FileReceiver receiver(id, "alice", dst, "x", size, "127.0.0.1", server.port(), FT_Normal);
+  receiver.setDigestEnabled(true);
+  receiver.setPaused(true);
+  server.setReceiver(&receiver);
+  FileSender sender(id, "bob", "alice", src, "x", size, "127.0.0.1", server.port(), FT_Normal);
+  sender.setDigestEnabled(true);
+  bool rxDone = false, rxError = false;
+  connect(&receiver, &FileReceiver::progressUpdated, [&](FileMode, FileOp op, FileType, QString*, QString*, QString*) {
+    if(op == FO_Complete) rxDone = true;
+    if(op == FO_Error) rxError = true;
+  });
+  sender.init();
+  QTest::qWait(2500);
+  QVERIFY2(!rxDone && !rxError, qPrintable(QString("done=%1 error=%2").arg(rxDone).arg(rxError)));
+  receiver.setPaused(false);
+  QElapsedTimer t; t.start();
+  while(!rxDone && !rxError && t.elapsed() < 30000) QTest::qWait(5);
+  QVERIFY(rxDone);
   QCOMPARE(FileDigest::ofFile(dst), FileDigest::ofFile(src));
 }
 

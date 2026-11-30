@@ -96,6 +96,26 @@ void lmcTcpNetwork::addConnection(QString* lpszUserId, QString* lpszAddress, int
     }
   }
 
+  //  One connection per pair: the peer with the smaller id dials at once; the other waits a moment
+  //  and dials only if nothing arrived from the smaller one (avoids duplicate mutual streams).
+  if(lpszUserId->compare(localId) > 0 && !delayedDial.contains(*lpszUserId)) {
+    delayedDial.insert(*lpszUserId);
+    QString id = *lpszUserId, addr = *lpszAddress;
+    QTimer::singleShot(1500, this, [this, id, addr, nPort]() mutable {
+      delayedDial.remove(id);
+      if(stoppingForExit)
+        return;
+      MsgStream* ex = messageMap.value(id, NULL);
+      if(ex && ex->isUp())
+        return;
+      addConnectionNow(&id, &addr, nPort);
+    });
+    return;
+  }
+  addConnectionNow(lpszUserId, lpszAddress, nPort);
+}
+
+void lmcTcpNetwork::addConnectionNow(QString* lpszUserId, QString* lpszAddress, int nPort) {
   int peerPort = nPort > 0 ? nPort : IDS_TCPPORT_LEGACY_VAL;
   qCInfo(lmcNetTcp(), "%s",
          qPrintable("Connecting to user " + *lpszUserId + " at " + *lpszAddress + ":" + QString::number(peerPort)));
@@ -230,6 +250,12 @@ void lmcTcpNetwork::fileOperation(FileMode mode, QString* lpszUserId, QString* l
     case FO_Abort:
       receiver->stop();
       removeReceiver(receiver);
+      break;
+    case FO_Pause:
+      receiver->setPaused(true);
+      break;
+    case FO_Resume:
+      receiver->setPaused(false);
       break;
     }
   }

@@ -342,6 +342,8 @@ void FileReceiver::init(QTcpSocket* socket, bool sendStart) {
   }
   this->socket = socket;
   socket->setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, kSocketBuffer);
+  if(paused)
+    socket->setReadBufferSize(256 * 1024);
   connect(socket, &QAbstractSocket::disconnected, this, &FileReceiver::disconnected);
   connect(this->socket, &QIODevice::readyRead, this, &FileReceiver::readyRead);
 
@@ -410,8 +412,21 @@ void FileReceiver::disconnected(void) {
   }
 }
 
+//  Pause = stop reading; TCP back-pressure then stalls the sender without any timeout on either side.
+void FileReceiver::setPaused(bool pause) {
+  if(paused == pause)
+    return;
+  paused = pause;
+  //  Qt would otherwise keep pulling everything from the kernel into memory; a small read buffer
+  //  makes the OS window close so the sender really stalls.
+  if(socket)
+    socket->setReadBufferSize(paused ? 256 * 1024 : 0);
+  if(!paused && active)
+    readyRead();
+}
+
 void FileReceiver::readyRead(void) {
-  if(!active)
+  if(!active || paused)
     return;
 
   if(cipher) {
@@ -521,6 +536,10 @@ bool FileReceiver::consume(const char* data, qint64 length) {
 void FileReceiver::timer_timeout(void) {
   if(!active)
     return;
+  if(paused) {
+    numTimeOuts = 0;
+    return;
+  }
 
   if(lastPosition < sentBytes) {
     lastPosition = sentBytes;

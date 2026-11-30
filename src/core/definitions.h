@@ -163,6 +163,8 @@ enum FileOp {
   FO_Abort,
   FO_Complete,
   FO_Next,
+  FO_Pause,
+  FO_Resume,
   FO_Max
 };
 
@@ -177,7 +179,9 @@ const QString FileOpNames[] = {
   "error",
   "abort",
   "complete",
-  "next"};
+  "next",
+  "pause",
+  "resume"};
 
 /****************************************************************************
 **	File operation definitions

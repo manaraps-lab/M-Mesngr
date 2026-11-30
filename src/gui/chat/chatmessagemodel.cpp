@@ -151,6 +151,8 @@ QVariant ChatMessageModel::data(const QModelIndex& index, int role) const {
     return xml.data(QStringLiteral("filepercent")).toInt();
   case FileSpeedRole:
     return xml.data(QStringLiteral("filespeed")).toLongLong();
+  case FilePausedRole:
+    return xml.data(QStringLiteral("filepaused")) == QLatin1String("1");
   case FilePathRole: {
     QString p = xml.data(XN_FILEPATH);
     if(p.isEmpty() && xml.data(XN_MODE) == FileModeNames[FM_Send]) {
@@ -168,7 +170,7 @@ QVariant ChatMessageModel::data(const QModelIndex& index, int role) const {
 }
 
 QHash<int, QByteArray> ChatMessageModel::roleNames() const {
-  return {{Qt::DisplayRole, "display"}, {TypeRole, "type"}, {UserIdRole, "userId"}, {UserNameRole, "userName"}, {TimeRole, "time"}, {TextRole, "text"}, {FontRole, "font"}, {ColorRole, "color"}, {AvatarRole, "avatar"}, {GroupedRole, "isGrouped"}, {FileRole, "isFile"}, {OwnRole, "isOwn"}, {PreviewRole, "preview"}, {IdRole, "id"}, {FileOpRole, "fileOp"}, {FileModeRole, "mode"}, {FileNameRole, "fileName"}, {FileSizeRole, "fileSize"}, {DateLabelRole, "dateLabel"}, {HeaderRole, "header"}, {FilePercentRole, "filePercent"}, {FilePathRole, "filePath"}, {FileSpeedRole, "fileSpeed"}};
+  return {{Qt::DisplayRole, "display"}, {TypeRole, "type"}, {UserIdRole, "userId"}, {UserNameRole, "userName"}, {TimeRole, "time"}, {TextRole, "text"}, {FontRole, "font"}, {ColorRole, "color"}, {AvatarRole, "avatar"}, {GroupedRole, "isGrouped"}, {FileRole, "isFile"}, {OwnRole, "isOwn"}, {PreviewRole, "preview"}, {IdRole, "id"}, {FileOpRole, "fileOp"}, {FileModeRole, "mode"}, {FileNameRole, "fileName"}, {FileSizeRole, "fileSize"}, {DateLabelRole, "dateLabel"}, {HeaderRole, "header"}, {FilePercentRole, "filePercent"}, {FilePathRole, "filePath"}, {FileSpeedRole, "fileSpeed"}, {FilePausedRole, "filePaused"}};
 }
 
 int ChatMessageModel::appendMessageLog(MessageType type, QString* lpszUserId, QString* lpszUserName,
@@ -280,6 +282,21 @@ void ChatMessageModel::updateFileMessage(FileMode mode, FileOp op, QString fileI
     QModelIndex idx = index(i, 0);
     emit dataChanged(idx, idx, {TextRole, Qt::DisplayRole, FileOpRole});
     break;
+  }
+}
+
+void ChatMessageModel::setFilePaused(const QString& fileId, bool paused) {
+  const QString tempId = fileTempId(FM_Receive, fileId);
+  for(int i = 0; i < messageLog.count(); i++) {
+    if(tempId.compare(messageLog.at(i).id) != 0)
+      continue;
+    SingleMessage msg = messageLog.at(i);
+    msg.message.removeData(QStringLiteral("filepaused"));
+    msg.message.addData(QStringLiteral("filepaused"), paused ? QStringLiteral("1") : QStringLiteral("0"));
+    messageLog[i] = msg;
+    const QModelIndex idx = index(i, 0);
+    emit dataChanged(idx, idx, {TextRole, Qt::DisplayRole, FileOpRole, FilePausedRole});
+    return;
   }
 }
 
@@ -413,6 +430,16 @@ bool ChatMessageModel::requestFileAction(const QString& fileId, const QString& a
     outMessage->addData(XN_FILETYPE, FileTypeNames[FT_Normal]);
     outMessage->addData(XN_FILEOP, FileOpNames[FO_Decline]);
     outMessage->addData(XN_FILEID, fileData.data(XN_FILEID));
+  } else if(action == QLatin1String("pause") || action == QLatin1String("resume")) {
+    if(!receiveFileMap.contains(fileId))
+      return false;
+    fileData = receiveFileMap.value(fileId);
+    outMessage->addData(XN_MODE, FileModeNames[FM_Receive]);
+    outMessage->addData(XN_FILETYPE, FileTypeNames[FT_Normal]);
+    outMessage->addData(XN_FILEOP, FileOpNames[action == QLatin1String("pause") ? FO_Pause : FO_Resume]);
+    outMessage->addData(XN_FILEID, fileData.data(XN_FILEID));
+    setFilePaused(fileId, action == QLatin1String("pause"));
+    return true;
   } else if(action == QLatin1String("cancel")) {
     fileData = (mode == FM_Receive) ? receiveFileMap.value(fileId) : sendFileMap.value(fileId);
     if(fileData.data(XN_FILEID).isEmpty())

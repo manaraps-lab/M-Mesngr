@@ -663,6 +663,10 @@ void ChatMessageView::mouseMoveEvent(QMouseEvent* event) {
       tip = tr("Decline");
     else if(href.contains(QLatin1String("/cancel/")))
       tip = tr("Cancel");
+    else if(href.contains(QLatin1String("/pause/")))
+      tip = tr("Pause");
+    else if(href.contains(QLatin1String("/resume/")))
+      tip = tr("Resume");
     QToolTip::showText(viewport()->mapToGlobal(event->pos()), tip, this);
   } else if(textIndexAt(event->pos()).isValid()) {
     viewport()->setCursor(Qt::IBeamCursor);

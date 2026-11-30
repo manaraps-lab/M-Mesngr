@@ -39,6 +39,8 @@ public:
   void setIPAddress(const QString& szAddress, const QString& szSubnet);
 
   QStringList learnedSubnets(void) const;
+  void learnSubnetList(const QString& csv);
+  QString knownSubnetList(void) const;
   int scanQueueSize(void) const;
 
   bool isConnected;
@@ -62,6 +64,7 @@ private:
   void addDiscoveryTargets(void);
   void startScan(bool wide);
   void learnSender(const QHostAddress& from);
+  void learnNet(quint32 net);
   void drain(QUdpSocket* socket, bool replyToSource);
 
   lmcSettings* pSettings;

@@ -70,6 +70,18 @@
 <context>
     <name>BubbleDelegate</name>
     <message>
+        <source>Pause</source>
+        <translation>إيقاف مؤقت</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>استئناف</translation>
+    </message>
+    <message>
+        <source>Paused</source>
+        <translation>متوقف مؤقتاً</translation>
+    </message>
+    <message>
         <source>%1 sends you a folder:</source>
         <translation>%1 يرسل لك مجلدًا:</translation>
     </message>
@@ -190,6 +202,18 @@
 </context>
 <context>
     <name>ChatMessageView</name>
+    <message>
+        <source>Pause</source>
+        <translation>إيقاف مؤقت</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>استئناف</translation>
+    </message>
+    <message>
+        <source>Paused</source>
+        <translation>متوقف مؤقتاً</translation>
+    </message>
     <message>
         <source>&amp;Copy</source>
         <translation>نسخ</translation>

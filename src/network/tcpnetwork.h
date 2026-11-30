@@ -69,6 +69,8 @@ private:
   QList<FileSender*> sendList;
   QList<FileReceiver*> receiveList;
   QMap<QString, MsgStream*> messageMap;
+  void addConnectionNow(QString* lpszUserId, QString* lpszAddress, int nPort);
+  QSet<QString> delayedDial;
   QSet<QString> reconnecting;  //  users whose current stream was lost and are being re-dialled
   MsgStream* locMsgStream;
   bool isRunning;

@@ -344,3 +344,6 @@ bool lmcNetwork::getNetworkAddressEntry(QNetworkAddressEntry* pAddressEntry) {
 
   return false;
 }
+
+void lmcNetwork::learnSubnets(const QString& csv) { pUdpNetwork->learnSubnetList(csv); }
+QString lmcNetwork::knownSubnets() const { return pUdpNetwork->knownSubnetList(); }

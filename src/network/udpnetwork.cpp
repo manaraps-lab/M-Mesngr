@@ -273,7 +273,33 @@ void lmcUdpNetwork::learnSender(const QHostAddress& from) {
   const quint32 a = from.toIPv4Address(&ok);
   if(!ok || !DiscoveryRanges::isPrivate(a))
     return;
-  const quint32 net = a & 0xFFFFFF00u;
+  learnNet(a & 0xFFFFFF00u);
+}
+
+//  Gossip: peers tell us which subnets they know; adopt the private ones so the next scan starts there.
+void lmcUdpNetwork::learnSubnetList(const QString& csv) {
+  for(const QString& s : csv.split(',', Qt::SkipEmptyParts)) {
+    QHostAddress h(s.section('/', 0, 0));
+    bool ok = false;
+    quint32 a = h.toIPv4Address(&ok);
+    if(ok)
+      learnNet(a & 0xFFFFFF00u);
+  }
+}
+
+QString lmcUdpNetwork::knownSubnetList(void) const {
+  QStringList l;
+  if(ipAddress.protocol() == QAbstractSocket::IPv4Protocol)
+    l << QHostAddress(ipAddress.toIPv4Address() & 0xFFFFFF00u).toString();
+  for(quint32 n : learnedNets)
+    l << QHostAddress(n).toString();
+  return l.join(',');
+}
+
+void lmcUdpNetwork::learnNet(quint32 net) {
+  const quint32 a = net;
+  if(!DiscoveryRanges::isPrivate(a))
+    return;
   if(ipAddress.protocol() == QAbstractSocket::IPv4Protocol && subnetMask.protocol() == QAbstractSocket::IPv4Protocol &&
      (a & subnetMask.toIPv4Address()) == (ipAddress.toIPv4Address() & subnetMask.toIPv4Address()))
     return;
