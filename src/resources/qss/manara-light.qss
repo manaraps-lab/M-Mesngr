@@ -158,3 +158,15 @@ QSplitter#mainSplitter::handle { background: #FFFFFF; }
 QTextEdit#txtMessage { border-radius: 16px; padding: 8px 12px; }
 QTextEdit#txtMessage:focus { border-color: #F97316; }
 QProgressBar::chunk { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #F97316, stop:1 #FF9440); }
+
+QWidget#BroadcastWindow QPushButton#btnSend { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #FF9440, stop:1 #F97316); color: #0B1F4D; border: none; border-radius: 12px; padding: 9px 26px; font-weight: 700; min-height: 22px; }
+QWidget#BroadcastWindow QPushButton#btnSend:hover { background: #FF9A4D; }
+QWidget#BroadcastWindow QPushButton#btnSend:disabled { background: #F3D3B8; color: #6B7A99; }
+QWidget#BroadcastWindow QPushButton#btnCancel, QWidget#BroadcastWindow QPushButton#btnSelectAll, QWidget#BroadcastWindow QPushButton#btnSelectNone { background: #FFFFFF; color: #1756BF; border: 1.5px solid #CBD6EC; border-radius: 12px; padding: 8px 20px; font-weight: 600; }
+QWidget#BroadcastWindow QPushButton#btnCancel:hover, QWidget#BroadcastWindow QPushButton#btnSelectAll:hover, QWidget#BroadcastWindow QPushButton#btnSelectNone:hover { border-color: #1756BF; }
+QWidget#BroadcastWindow lmcInfoBar, QWidget#BroadcastWindow QLabel#lblInfo { background: #F2F6FF; border: 1px solid #D3DFF7; border-radius: 12px; color: #2B3858; padding: 8px 12px; }
+QWidget#BroadcastWindow QTextEdit#txtMessage { border: 1.5px solid #CBD6EC; border-radius: 14px; padding: 10px 14px; }
+QWidget#BroadcastWindow QTextEdit#txtMessage:focus { border-color: #1756BF; }
+QWidget#TransferWindow QListView#lvTransferList { background: #F7F9FD; border: 1px solid #E3E8F1; border-radius: 16px; }
+QWidget#TransferWindow QPushButton#btnClear, QWidget#TransferWindow QPushButton#btnClose { background: #FFFFFF; color: #1756BF; border: 1.5px solid #CBD6EC; border-radius: 12px; padding: 6px 18px; font-weight: 600; }
+QWidget#TransferWindow QPushButton#btnClear:hover, QWidget#TransferWindow QPushButton#btnClose:hover { border-color: #1756BF; }

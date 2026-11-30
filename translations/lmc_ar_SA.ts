@@ -145,7 +145,7 @@
     <name>ChatMessageModel</name>
     <message>
         <source>Broadcast message from %1:</source>
-        <translation>تلقي رسالة من %1:</translation>
+        <translation>رسالة بث من %1:</translation>
     </message>
     <message>
         <source>%1 sends you a file:</source>
@@ -910,7 +910,7 @@
     </message>
     <message>
         <source>You are no longer connected. Broadcast message cannot be sent.</source>
-        <translation>انت لم تعد متصل بث الرسالة لم يعد متاحا.</translation>
+        <translation>انقطع اتصالك، لا يمكن إرسال رسالة البث الآن.</translation>
     </message>
     <message>
         <source>Default size</source>
@@ -1404,7 +1404,7 @@ File may not exist, or may not be compatible with this version of %2.</source>
     </message>
     <message>
         <source>Send &amp;Broadcast Message</source>
-        <translation>ارسال استقبال الرسائل</translation>
+        <translation>إرسال رسالة &amp;بث</translation>
     </message>
     <message>
         <source>Send &amp;File</source>
