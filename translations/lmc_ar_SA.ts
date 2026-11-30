@@ -1616,6 +1616,22 @@ File may not exist, or may not be compatible with this version of %2.</source>
 <context>
     <name>lmcTransferWindow</name>
     <message>
+        <source>All</source>
+        <translation>الكل</translation>
+    </message>
+    <message>
+        <source>In progress</source>
+        <translation>قيد النقل</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <translation>المستلمة</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <translation>المرسلة</translation>
+    </message>
+    <message>
         <source>&apos;%1&apos; has been sent to %2.</source>
         <translation>%1 تم االارسال الى %2.</translation>
     </message>

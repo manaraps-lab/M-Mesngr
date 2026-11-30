@@ -8,6 +8,7 @@
 #include <QList>
 #include <QPixmap>
 #include <QSet>
+#include <QPushButton>
 #include "ui_transferwindow.h"
 #include "core/definitions.h"
 #include "gui/files/filemodelview.h"
@@ -59,6 +60,10 @@ private slots:
 
 private:
   void createToolBar(void);
+  void createFilterTabs(void);
+  void applyFilter(void);
+  QList<QPushButton*> filterTabs;
+  int filterIndex = 0;
   void setUIText(void);
   void setButtonState(FileView::TransferState state);
   QPixmap getIcon(QString filePath);

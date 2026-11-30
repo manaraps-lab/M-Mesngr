@@ -172,3 +172,7 @@ QWidget#BroadcastWindow QTextEdit#txtMessage:focus { border-color: #4C86E8; }
 QWidget#TransferWindow QListView#lvTransferList { background: #0F1838; border: 1px solid #22305F; border-radius: 16px; }
 QWidget#TransferWindow QPushButton#btnClear, QWidget#TransferWindow QPushButton#btnClose { background: #111B3E; color: #8DB4FF; border: 1.5px solid #2F4478; border-radius: 12px; padding: 6px 18px; font-weight: 600; }
 QWidget#TransferWindow QPushButton#btnClear:hover, QWidget#TransferWindow QPushButton#btnClose:hover { border-color: #4C86E8; }
+
+QWidget#TransferWindow QPushButton#btnFilterTab { background: transparent; color: #AEBBDA; border: none; border-radius: 12px; padding: 7px 18px; font-weight: 600; }
+QWidget#TransferWindow QPushButton#btnFilterTab:hover { background: #1B2A55; }
+QWidget#TransferWindow QPushButton#btnFilterTab:checked { background: #3E78D6; color: #FFFFFF; }

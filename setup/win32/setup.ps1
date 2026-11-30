@@ -34,9 +34,28 @@ try {
   $installerVersion = "$($vi.FileVersionRaw)"
   if ([string]::IsNullOrEmpty($installerVersion)) { throw 'Could not read FILEVERSION from lmc.exe.' }
 
+  # The installer carries the whole release tree as ONE zip (extracted in the
+  # background while the animation plays) plus the animation frames.
+  $rel = (Resolve-Path (Join-Path $PSScriptRoot "..\..\$ExeFolder")).Path
+  $payload = Join-Path $PSScriptRoot 'package\payload.zip'
+  if (Test-Path $payload) { Remove-Item -Force $payload }
+  & tar.exe -a -c -f $payload --exclude 'vc_redist.x64.exe' -C $rel .
+  if ($LASTEXITCODE -ne 0 -or -not (Test-Path $payload)) { throw "tar failed to create payload.zip (exit $LASTEXITCODE)." }
+  Write-Host ("payload.zip: {0:N1} MB" -f ((Get-Item $payload).Length / 1MB))
+  $frames = Join-Path $PSScriptRoot 'package\frames'
+  if (Test-Path $frames) { Remove-Item -Recurse -Force $frames }
+  Expand-Archive -Force -LiteralPath (Join-Path $PSScriptRoot 'package\frames.zip') -DestinationPath $frames
+  $frameCount = (Get-ChildItem $frames -Filter 'f*.bmp').Count
+  if ($frameCount -ne 47) { throw "Expected 47 animation frames, found $frameCount." }
+
   $makensis = if ($env:MAKENSIS) { $env:MAKENSIS } else { 'C:\Program Files (x86)\NSIS\makensis.exe' }
   & $makensis "/DExeFolder=$ExeFolder" "/DProductVersion=$ProductVersion" "/DInstallerVersion=$installerVersion" 'setup.nsi'
-  if ($LASTEXITCODE -ne 0) { throw "makensis failed with exit code $LASTEXITCODE." }
+  if ($LASTEXITCODE -ne 0) {
+    # Safety net: the animated installer failed to compile; build the classic one so a release is never blocked.
+    Write-Warning "setup.nsi (animated installer) failed with exit code $LASTEXITCODE - building setup-classic.nsi instead."
+    & $makensis "/DExeFolder=$ExeFolder" "/DProductVersion=$ProductVersion" "/DInstallerVersion=$installerVersion" 'setup-classic.nsi'
+    if ($LASTEXITCODE -ne 0) { throw "makensis failed with exit code $LASTEXITCODE." }
+  }
 
   $installer = "MANARA-Messenger-Setup-$ProductVersion-win64.exe"
   if (-not (Test-Path $installer)) { throw "installer $installer not built." }

@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: GPL-3.0-or-later
+﻿; SPDX-License-Identifier: GPL-3.0-or-later
 ; Copyright (c) 2010 - 2011 Dilip Radhakrishnan.
 ; Copyright (c) 2026 LAN Messenger.
 
@@ -6,7 +6,7 @@
 Unicode true
 
 ;Define the compression to be used (lzma gives best compression)
-SetCompressor /SOLID lzma
+SetCompressor lzma
 
 ;------------------------------------------------------------------------------
 ;Includes
@@ -78,9 +78,11 @@ SetCompressor /SOLID lzma
 ;Pages
 
   !define MUI_WELCOMEPAGE_TITLE_3LINES
+  !define MUI_WELCOMEPAGE_TITLE "مرحباً بك في منارة"
+  !define MUI_WELCOMEPAGE_TEXT "سيقوم هذا المعالج بتثبيت ${ProductName} على جهازك بخطوات بسيطة.$\r$\n$\r$\nيعمل البرنامج على الشبكة المحلية دون خادم ودون أي إعداد."
   !insertmacro MUI_PAGE_WELCOME
-  !insertmacro MUI_PAGE_LICENSE "package\eula\license.txt"
   !insertmacro MUI_PAGE_DIRECTORY
+  Page custom AnimPageShow AnimPageLeave
   !insertmacro MUI_PAGE_INSTFILES
   !define MUI_FINISHPAGE_TITLE_3LINES
   !define MUI_FINISHPAGE_RUN "$INSTDIR\${AppExec}"
@@ -123,112 +125,27 @@ SetCompressor /SOLID lzma
   Var BrandText
   Var SilentMode
   Var ConfigFile
+  Var InstallDone
+  Var FrameNo
+  Var AnimTicks
+  Var AnimStage
+  Var AnimPage
+  Var hFrameCtl
+  Var hFrameImg
+  Var hProgress
+  Var hStatus
   
 ;------------------------------------------------------------------------------
 ;Installer Sections
 
 Section
-  
-  DetailPrint "Installing ${ProductName}"
 
-  ;Install the staged VC++ runtime first, before anything lands in
-  ;$INSTDIR: without it the app cannot start on clean Windows and
-  ;/sync below hangs. 1638/3010 are success (already installed /
-  ;reboot required). $PLUGINSDIR is per-run and auto-cleaned, so no
-  ;manual Delete is needed and parallel installs don't share the file.
-  SetOutPath $PLUGINSDIR
-  File "..\..\${ExeFolder}\vc_redist.x64.exe"
-  DetailPrint "Installing Visual C++ runtime..."
-  ClearErrors
-  ExecWait '"$PLUGINSDIR\vc_redist.x64.exe" /quiet /norestart' $0
-  IfErrors redistLaunchFailed
-  IntCmp $0 0 redistOk
-  IntCmp $0 1638 redistOk
-  IntCmp $0 3010 redistReboot
-  redistFailed:
-  MessageBox MB_OK|MB_ICONSTOP "Could not install Visual C++ runtime (exit code $0).$\n$\nSetup will now exit." /SD IDOK
-  Abort
-  redistLaunchFailed:
-  MessageBox MB_OK|MB_ICONSTOP "Could not start Visual C++ runtime installer.$\n$\nSetup will now exit." /SD IDOK
-  Abort
-  redistReboot:
-  SetRebootFlag true
-  redistOk:
-  
-  DetailPrint "Copying new files"
-
-  ;Set output path to the installation directory
-  SetOutPath $INSTDIR
-  
-  ;Copy application files to the installation directory
-  ;(vc_redist rides in $PLUGINSDIR only, keep it out of Program Files)
-  File /r /x vc_redist.x64.exe "..\..\${ExeFolder}\*.*"
-  File "..\..\src\resources\text\license.txt"
-  
-  ;Create directories in user's Application Data folder
-  CreateDirectory "${AppDataDir}\cache"
-  CreateDirectory "${AppDataDir}\lang"
-  ;CreateDirectory "${AppDataDir}\themes"
-  CreateDirectory "${AppDataDir}\logs"
-  
-  ;Create directory in user's Documents folder storing received files
-  CreateDirectory "$DOCUMENTS\Received Files"
-  
-  ;Create uninstaller
-  SetOutPath $INSTDIR
-  WriteUninstaller "$INSTDIR\${Uninstaller}"
-
-  ;Write application information into the registry
-  DetailPrint "Creating Registry entries and keys..."
-  WriteRegStr HKLM "${AppRegKey}" "InstallDir" $INSTDIR
-  WriteRegStr HKLM "${AppRegKey}" "Version" "${ProductVersion}"
-  WriteRegStr HKLM "${AppRegkey}" "FirstRun" "0"
-  
-  StrCpy $ConfigFile ""
-  ${GetParameters} $R0
-  ${GetOptions} $R0 "/config=" $R1
-  IfErrors +2 +1
-  StrCpy $ConfigFile "/config=$\"$R1$\""
-  
-  ;Write the application path into the startup application group in registry
-  ;based on the value in the settings file. Calling application with /sync
-  ;switch will handle this.
-  ExecWait "$INSTDIR\${AppExec} $ConfigFile /silent /sync /quit"
-
-  ;Write the uninstall keys for Windows  
-  WriteRegStr HKLM "${UninstKey}" "DisplayName" "${ProductName}"
-  WriteRegStr HKLM "${UninstKey}" "UninstallString" "$INSTDIR\${Uninstaller}"
-  WriteRegStr HKLM "${UninstKey}" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKLM "${UninstKey}" "DisplayIcon" "$INSTDIR\${AppExec},0"
-  WriteRegStr HKLM "${UninstKey}" "DisplayVersion" "${ProductVersion}"
-  WriteRegStr HKLM "${UninstKey}" "Publisher" "${CompanyName}"
-  WriteRegStr HKLM "${UninstKey}" "URLInfoAbout" "${ProductUrl}"
-  WriteRegStr HKLM "${UninstKey}" "URLUpdateInfo" "${ProductUrl}"
-  WriteRegDWORD HKLM "${UninstKey}" "NoModify" 1
-  WriteRegDWORD HKLM "${UninstKey}" "NoRepair" 1  
-  
-  ; Inbound allow (all network profiles): ports vary, so match by program, not by port.
-  DetailPrint "Adding Windows Firewall rules '${ProductName}' (all network profiles)..."
-  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="${ProductName}"'
-  Pop $0
-  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="${ProductName}" dir=in action=allow program="$INSTDIR\${AppExec}" enable=yes profile=any protocol=TCP description="${ProductName} inbound TCP"'
-  Pop $0
-  DetailPrint "Firewall TCP rule exit code: $0"
-  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="${ProductName}" dir=in action=allow program="$INSTDIR\${AppExec}" enable=yes profile=any protocol=UDP description="${ProductName} inbound UDP"'
-  Pop $0
-  DetailPrint "Firewall UDP rule exit code: $0"
-
-  ;Create Start menu shortcuts (for all users)
-  DetailPrint "Adding Start menu shortcuts"
-  SetShellVarContext all
-  CreateDirectory "${StartMenuDir}"
-  CreateShortCut "${StartMenuDir}\${ProductName}.lnk" "$INSTDIR\${AppExec}" "" "$INSTDIR\${AppExec}" \
-    0 SW_SHOWNORMAL "" "Send or receive instant messages."
-  ;CreateShortCut "${StartMenuDir}\${ProductName} - Loopback.lnk" "$INSTDIR\${AppExec}" "/loopback" "$INSTDIR\${AppExec}" \
-  ;  0 SW_SHOWNORMAL "" "Start ${ProductName} in loopback mode."
-  CreateShortCut "${StartMenuDir}\Uninstall ${ProductName}.lnk" "$INSTDIR\${Uninstaller}" "" "$INSTDIR\${Uninstaller}" \
-    0 SW_SHOWNORMAL "" "Uninstall ${ProductName}"
-  SetShellVarContext current
+  ;Normal (GUI) installs are done by the animated page (AnimPageShow/AnimTick).
+  ;Silent installs never show that page, so they install here, step by step.
+  SetAutoClose true
+  ${If} $InstallDone != 1
+    Call RunSilentInstall
+  ${EndIf}
 
 SectionEnd
 
@@ -286,6 +203,7 @@ SectionEnd
   Function .onInit
   
     InitPluginsDir
+    StrCpy $InstallDone 0
     StrCpy $BrandText "${ProductName} v${ProductVersion} Installer"
     Call IsAlreadyInstalled
     
@@ -375,6 +293,255 @@ SectionEnd
   FunctionEnd
   
   
+
+;------------------------------------------------------------------------------
+;Installation steps (shared by the animated page and silent installs)
+
+  ;Unpack the payload (stored, not recompressed) and the VC++ runtime, and write
+  ;the script that installs them. Nothing is executed here.
+  Function PrepareInstall
+
+    SetOutPath $PLUGINSDIR
+    SetCompress off
+    File "package\payload.zip"
+    File "..\..\${ExeFolder}\vc_redist.x64.exe"
+    SetCompress auto
+
+    Delete "$PLUGINSDIR\install.done"
+    Delete "$PLUGINSDIR\redist.code"
+    Delete "$PLUGINSDIR\extract.code"
+
+    FileOpen $0 "$PLUGINSDIR\install.cmd" w
+    FileWrite $0 `@echo off$\r$\n`
+    FileWrite $0 `"$PLUGINSDIR\vc_redist.x64.exe" /quiet /norestart$\r$\n`
+    FileWrite $0 `>"$PLUGINSDIR\redist.code" echo %ERRORLEVEL%$\r$\n`
+    FileWrite $0 `if not exist "$INSTDIR" mkdir "$INSTDIR"$\r$\n`
+    FileWrite $0 `tar -xf "$PLUGINSDIR\payload.zip" -C "$INSTDIR"$\r$\n`
+    FileWrite $0 `if errorlevel 1 powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -Force -LiteralPath '$PLUGINSDIR\payload.zip' -DestinationPath '$INSTDIR'"$\r$\n`
+    FileWrite $0 `>"$PLUGINSDIR\extract.code" echo %ERRORLEVEL%$\r$\n`
+    FileWrite $0 `>"$PLUGINSDIR\install.done" echo done$\r$\n`
+    FileClose $0
+
+  FunctionEnd
+
+
+  ;Read a one-line status file written by install.cmd into $0 (without line breaks).
+  Function ReadCode
+
+    Exch $1
+    StrCpy $0 "x"
+    ClearErrors
+    FileOpen $2 $1 r
+    IfErrors readCodeDone
+    FileRead $2 $0
+    FileClose $2
+    StrCpy $3 $0 1 -1
+    ${If} $3 == "$\n"
+    ${OrIf} $3 == "$\r"
+      StrCpy $0 $0 -1
+    ${EndIf}
+    StrCpy $3 $0 1 -1
+    ${If} $3 == "$\n"
+    ${OrIf} $3 == "$\r"
+      StrCpy $0 $0 -1
+    ${EndIf}
+    readCodeDone:
+    Pop $1
+
+  FunctionEnd
+
+
+  ;Silent install: run the same script synchronously, then finish.
+  Function RunSilentInstall
+
+    Call PrepareInstall
+    ExecWait '"$SYSDIR\cmd.exe" /c ""$PLUGINSDIR\install.cmd""'
+    Call FinishInstall
+
+  FunctionEnd
+
+
+  ;Everything that happens after the files are in place.
+  Function FinishInstall
+
+    Push "$PLUGINSDIR\redist.code"
+    Call ReadCode
+    ${If} $0 == "3010"
+      SetRebootFlag true
+    ${ElseIf} $0 != "0"
+    ${AndIf} $0 != "1638"
+      MessageBox MB_OK|MB_ICONSTOP "تعذّر تثبيت مكوّنات Visual C++ (الرمز $0).$\n$\nسيتم إغلاق المثبّت." /SD IDOK
+      Quit
+    ${EndIf}
+
+    Push "$PLUGINSDIR\extract.code"
+    Call ReadCode
+    ${If} $0 != "0"
+      MessageBox MB_OK|MB_ICONSTOP "تعذّر نسخ ملفات البرنامج (الرمز $0).$\n$\nسيتم إغلاق المثبّت." /SD IDOK
+      Quit
+    ${EndIf}
+
+    SetOutPath $INSTDIR
+    File "..\..\src\resources\text\license.txt"
+
+    ;Create directories in user's Application Data folder
+    CreateDirectory "${AppDataDir}\cache"
+    CreateDirectory "${AppDataDir}\lang"
+    CreateDirectory "${AppDataDir}\logs"
+
+    ;Create directory in user's Documents folder storing received files
+    CreateDirectory "$DOCUMENTS\Received Files"
+
+    ;Create uninstaller
+    WriteUninstaller "$INSTDIR\${Uninstaller}"
+
+    ;Write application information into the registry
+    WriteRegStr HKLM "${AppRegKey}" "InstallDir" $INSTDIR
+    WriteRegStr HKLM "${AppRegKey}" "Version" "${ProductVersion}"
+    WriteRegStr HKLM "${AppRegkey}" "FirstRun" "0"
+
+    StrCpy $ConfigFile ""
+    ${GetParameters} $R0
+    ${GetOptions} $R0 "/config=" $R1
+    IfErrors +2 +1
+    StrCpy $ConfigFile "/config=$\"$R1$\""
+
+    ;Write the application path into the startup application group in registry
+    ;based on the value in the settings file. Calling application with /sync
+    ;switch will handle this.
+    ExecWait "$INSTDIR\${AppExec} $ConfigFile /silent /sync /quit"
+
+    ;Write the uninstall keys for Windows
+    WriteRegStr HKLM "${UninstKey}" "DisplayName" "${ProductName}"
+    WriteRegStr HKLM "${UninstKey}" "UninstallString" "$INSTDIR\${Uninstaller}"
+    WriteRegStr HKLM "${UninstKey}" "InstallLocation" "$INSTDIR"
+    WriteRegStr HKLM "${UninstKey}" "DisplayIcon" "$INSTDIR\${AppExec},0"
+    WriteRegStr HKLM "${UninstKey}" "DisplayVersion" "${ProductVersion}"
+    WriteRegStr HKLM "${UninstKey}" "Publisher" "${CompanyName}"
+    WriteRegStr HKLM "${UninstKey}" "URLInfoAbout" "${ProductUrl}"
+    WriteRegStr HKLM "${UninstKey}" "URLUpdateInfo" "${ProductUrl}"
+    WriteRegDWORD HKLM "${UninstKey}" "NoModify" 1
+    WriteRegDWORD HKLM "${UninstKey}" "NoRepair" 1
+
+    ; Inbound allow (all network profiles): ports vary, so match by program, not by port.
+    nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="${ProductName}"'
+    Pop $0
+    nsExec::ExecToLog 'netsh advfirewall firewall add rule name="${ProductName}" dir=in action=allow program="$INSTDIR\${AppExec}" enable=yes profile=any protocol=TCP description="${ProductName} inbound TCP"'
+    Pop $0
+    nsExec::ExecToLog 'netsh advfirewall firewall add rule name="${ProductName}" dir=in action=allow program="$INSTDIR\${AppExec}" enable=yes profile=any protocol=UDP description="${ProductName} inbound UDP"'
+    Pop $0
+
+    ;Create Start menu shortcuts (for all users)
+    SetShellVarContext all
+    CreateDirectory "${StartMenuDir}"
+    CreateShortCut "${StartMenuDir}\${ProductName}.lnk" "$INSTDIR\${AppExec}" "" "$INSTDIR\${AppExec}" \
+      0 SW_SHOWNORMAL "" "${ProductName}"
+    CreateShortCut "${StartMenuDir}\Uninstall ${ProductName}.lnk" "$INSTDIR\${Uninstaller}" "" "$INSTDIR\${Uninstaller}" \
+      0 SW_SHOWNORMAL "" "Uninstall ${ProductName}"
+    SetShellVarContext current
+
+    StrCpy $InstallDone 1
+
+  FunctionEnd
+
+
+;------------------------------------------------------------------------------
+;Animated installation page
+
+  !define FrameCount 47
+
+  Function AnimPageShow
+
+    nsDialogs::Create 1018
+    Pop $AnimPage
+    ${If} $AnimPage == error
+      Abort
+    ${EndIf}
+
+    !insertmacro MUI_HEADER_TEXT "جارٍ التثبيت" "يرجى الانتظار قليلاً أثناء تثبيت ${ProductName}."
+
+    ;Nothing to click while files are copied
+    GetDlgItem $0 $HWNDPARENT 1
+    EnableWindow $0 0
+    GetDlgItem $0 $HWNDPARENT 2
+    EnableWindow $0 0
+    GetDlgItem $0 $HWNDPARENT 3
+    EnableWindow $0 0
+
+    SetOutPath $PLUGINSDIR
+    File "package\frames\*.bmp"
+
+    ${NSD_CreateBitmap} 94u 0u 113u 97u ""
+    Pop $hFrameCtl
+    ${NSD_CreateLabel} 0u 100u 100% 10u "جارٍ نسخ الملفات وتجهيز البرنامج..."
+    Pop $hStatus
+    ${NSD_AddStyle} $hStatus 0x1
+    ${NSD_CreateProgressBar} 40u 114u 220u 8u ""
+    Pop $hProgress
+    ${NSD_AddStyle} $hProgress 0x8
+    SendMessage $hProgress 0x40A 1 40
+
+    StrCpy $FrameNo 1
+    StrCpy $AnimTicks 0
+    StrCpy $AnimStage 0
+    ${NSD_SetImage} $hFrameCtl "$PLUGINSDIR\f01.bmp" $hFrameImg
+
+    GetFunctionAddress $0 AnimTick
+    nsDialogs::CreateTimer $0 100
+    nsDialogs::Show
+
+  FunctionEnd
+
+
+  Function AnimTick
+
+    IntOp $AnimTicks $AnimTicks + 1
+    IntOp $FrameNo $FrameNo + 1
+    ${If} $FrameNo > ${FrameCount}
+      StrCpy $FrameNo 1
+    ${EndIf}
+    IntFmt $0 "%02d" $FrameNo
+    ${NSD_FreeImage} $hFrameImg
+    ${NSD_SetImage} $hFrameCtl "$PLUGINSDIR\f$0.bmp" $hFrameImg
+
+    ${If} $AnimStage == 0
+      ;First tick: the page is on screen, start the real work in the background.
+      StrCpy $AnimStage 1
+      Call PrepareInstall
+      ExecShell "open" "$PLUGINSDIR\install.cmd" "" SW_HIDE
+      Return
+    ${EndIf}
+
+    ${If} $AnimStage == 1
+      ${If} ${FileExists} "$PLUGINSDIR\install.done"
+        StrCpy $AnimStage 2
+      ${ElseIf} $AnimTicks > 6000
+        StrCpy $AnimStage 2
+      ${EndIf}
+      ${If} $AnimStage == 2
+        GetFunctionAddress $0 AnimTick
+        nsDialogs::KillTimer $0
+        ${NSD_SetText} $hStatus "إنهاء التثبيت..."
+        Call FinishInstall
+        GetDlgItem $0 $HWNDPARENT 1
+        EnableWindow $0 1
+        SendMessage $HWNDPARENT 0x408 1 0
+      ${EndIf}
+    ${EndIf}
+
+  FunctionEnd
+
+
+  Function AnimPageLeave
+
+    GetDlgItem $0 $HWNDPARENT 1
+    EnableWindow $0 1
+    GetDlgItem $0 $HWNDPARENT 2
+    EnableWindow $0 1
+
+  FunctionEnd
+
+
 ;------------------------------------------------------------------------------
 ;Custom Page Functions
   

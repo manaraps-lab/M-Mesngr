@@ -12,6 +12,8 @@
 #include <QFileInfo>
 #include <QFileIconProvider>
 #include <QToolBar>
+#include <QTimer>
+#include <QHBoxLayout>
 #include <QFile>
 #include <QKeyEvent>
 #include <QSignalBlocker>
@@ -50,6 +52,7 @@ void lmcTransferWindow::init(void) {
   setWindowIcon(QIcon(IDR_APPICON));
 
   createToolBar();
+  createFilterTabs();
   setButtonState(FileView::TS_Max);
 
   pSettings = new lmcSettings();
@@ -59,6 +62,10 @@ void lmcTransferWindow::init(void) {
   loadFromStore();
   if(ui.lvTransferList->count() > 0)
     ui.lvTransferList->setCurrentRow(0);
+  applyFilter();
+  QTimer* filterTimer = new QTimer(this);
+  connect(filterTimer, &QTimer::timeout, this, &lmcTransferWindow::applyFilter);
+  filterTimer->start(800);
 
   pSoundPlayer = new lmcSoundPlayer();
   connect(HistoryStore::instance(), &HistoryStore::transfersChanged, this,
@@ -397,6 +404,49 @@ void lmcTransferWindow::btnShowFolder_clicked(void) {
   QDesktopServices::openUrl(url);
 }
 
+//  Filter tabs of the approved design: All / In progress / Received / Sent.
+void lmcTransferWindow::createFilterTabs(void) {
+  QWidget* bar = new QWidget(this);
+  bar->setObjectName(QStringLiteral("wgtFilterTabs"));
+  QHBoxLayout* lay = new QHBoxLayout(bar);
+  lay->setContentsMargins(0, 4, 0, 4);
+  lay->setSpacing(8);
+  for(int i = 0; i < 4; i++) {
+    QPushButton* b = new QPushButton(bar);
+    b->setObjectName(QStringLiteral("btnFilterTab"));
+    b->setCheckable(true);
+    b->setAutoExclusive(true);
+    b->setCursor(Qt::PointingHandCursor);
+    b->setChecked(i == 0);
+    connect(b, &QPushButton::clicked, this, [this, i]() {
+      filterIndex = i;
+      applyFilter();
+    });
+    lay->addWidget(b);
+    filterTabs.append(b);
+  }
+  lay->addStretch(1);
+  ui.verticalLayout->insertWidget(1, bar);
+}
+
+void lmcTransferWindow::applyFilter(void) {
+  const int n = ui.lvTransferList->count();
+  for(int i = 0; i < n; i++) {
+    FileView* v = ui.lvTransferList->item(i);
+    bool show = true;
+    if(v) {
+      switch(filterIndex) {
+      case 1: show = v->state < FileView::TS_Complete; break;
+      case 2: show = v->mode == FileView::TM_Receive; break;
+      case 3: show = v->mode == FileView::TM_Send; break;
+      default: break;
+      }
+    }
+    if(ui.lvTransferList->isRowHidden(i) == show)
+      ui.lvTransferList->setRowHidden(i, !show);
+  }
+}
+
 void lmcTransferWindow::createToolBar(void) {
   QToolBar* pToolBar = new QToolBar(ui.wgtToolBar);
   pToolBar->setIconSize(QSize(16, 16));
@@ -415,6 +465,9 @@ void lmcTransferWindow::createToolBar(void) {
 
 void lmcTransferWindow::setUIText(void) {
   ui.retranslateUi(this);
+  const QStringList tabNames = {tr("All"), tr("In progress"), tr("Received"), tr("Sent")};
+  for(int i = 0; i < filterTabs.count() && i < tabNames.count(); i++)
+    filterTabs[i]->setText(tabNames[i]);
 
   setWindowTitle(tr("File Transfers"));
 

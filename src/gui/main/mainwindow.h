@@ -201,7 +201,6 @@ private:
   QAction* transferAction;
   QAction* settingsAction;
   QAction* helpAction;
-  QAction* onlineAction;
   QAction* updateAction;
   QAction* aboutAction;
   QAction* diagnosticsAction;

@@ -1019,10 +1019,6 @@ void lmcMainWindow::createMainMenu(void) {
   helpAction = ActionHelper::createAction(pHelpMenu, "&Help", this, &lmcMainWindow::helpAction_triggered,
                                           QIcon(QPixmap(IDR_QUESTION, "PNG")), QKeySequence::HelpContents);
   pHelpMenu->addSeparator();
-  QString text = "%1 &online";
-  onlineAction = ActionHelper::createAction(pHelpMenu, text.arg(lmcStrings::appName()), this,
-                                            &lmcMainWindow::homePageAction_triggered,
-                                            QIcon(QPixmap(IDR_WEB, "PNG")));
   updateAction = ActionHelper::createAction(pHelpMenu, "Check for &Updates", this,
                                             &lmcMainWindow::updateAction_triggered);
   updateAction->setVisible(false);  // no update server for this product (see updatewindow.cpp)
@@ -1214,12 +1210,10 @@ void lmcMainWindow::setUIText(void) {
   settingsAction->setText(tr("&Preferences"));
   pHelpMenu->setTitle(tr("&Help"));
   helpAction->setText(tr("&Help"));
-  QString text = tr("%1 &online");
-  onlineAction->setText(text.arg(lmcStrings::appName()));
   updateAction->setText(tr("Check for &Updates..."));
   aboutAction->setText(tr("&About"));
   diagnosticsAction->setText(tr("Save Diagnostics Report..."));
-  text = tr("&Show %1");
+  QString text = tr("&Show %1");
   trayShowAction->setText(text.arg(lmcStrings::appName()));
   trayStatusAction->setText(tr("&Change Status"));
   trayHistoryAction->setText(tr("&History"));
