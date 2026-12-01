@@ -238,7 +238,7 @@ if(WIN32)
     message(STATUS "LMC Windows VERSIONINFO: ${LMC_RC_NUMERIC} (${LMC_RC_VERSION_STR})")
     configure_file(app/lmcwin32.rc.in ${CMAKE_CURRENT_BINARY_DIR}/lmcwin32.rc @ONLY)
     target_sources(lmc PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/lmcwin32.rc)
-    set_target_properties(lmc PROPERTIES OUTPUT_NAME MANARA-Messenger)
+    set_target_properties(lmc PROPERTIES OUTPUT_NAME lmc)
 elseif(APPLE)
     target_sources(lmc PRIVATE app/lmc.icns)
     set_source_files_properties(app/lmc.icns PROPERTIES

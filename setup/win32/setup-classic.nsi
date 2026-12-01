@@ -163,6 +163,7 @@ Section
   ;Copy application files to the installation directory
   ;(vc_redist rides in $PLUGINSDIR only, keep it out of Program Files)
   File /r /x vc_redist.x64.exe "..\..\${ExeFolder}\*.*"
+  Rename "$INSTDIR\lmc.exe" "$INSTDIR\${AppExec}"
   File "..\..\src\resources\text\license.txt"
   
   ;Create directories in user's Application Data folder

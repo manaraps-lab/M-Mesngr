@@ -1,4 +1,4 @@
-# Build the Windows NSIS installer: setup.ps1 <ExeFolder> <ProductVersion>
+﻿# Build the Windows NSIS installer: setup.ps1 <ExeFolder> <ProductVersion>
 # Example: setup.ps1 release 1.3.21 (setup.bat is a thin cmd wrapper).
 
 param(
@@ -19,27 +19,32 @@ Set-StrictMode -Version Latest
 # restoring the caller's directory afterwards.
 Push-Location $PSScriptRoot
 try {
-  $exe = Join-Path $PSScriptRoot "..\..\$ExeFolder\MANARA-Messenger.exe"
-  if (-not (Test-Path $exe)) { throw "MANARA-Messenger.exe not found in $exe." }
+  $exe = Join-Path $PSScriptRoot "..\..\$ExeFolder\lmc.exe"
+  if (-not (Test-Path $exe)) { throw "lmc.exe not found in $exe." }
   $redist = Join-Path $PSScriptRoot "..\..\$ExeFolder\vc_redist.x64.exe"
   if (-not (Test-Path $redist)) { throw "vc_redist.x64.exe not found in $ExeFolder. Run windeployqt from a Visual Studio environment (vcvars) first." }
 
   # Stamps come from the exe: FileVersion string must match the argument,
   # numeric FileVersionRaw becomes the InstallerVersion.
   $vi = (Get-Item $exe).VersionInfo
-  if ([string]::IsNullOrEmpty($vi.FileVersion)) { throw 'Could not read FileVersion from MANARA-Messenger.exe.' }
+  if ([string]::IsNullOrEmpty($vi.FileVersion)) { throw 'Could not read FileVersion from lmc.exe.' }
   if ($vi.FileVersion -ne $ProductVersion) {
-    throw "MANARA-Messenger.exe FileVersion '$($vi.FileVersion)' != ProductVersion '$ProductVersion'."
+    throw "lmc.exe FileVersion '$($vi.FileVersion)' != ProductVersion '$ProductVersion'."
   }
   $installerVersion = "$($vi.FileVersionRaw)"
-  if ([string]::IsNullOrEmpty($installerVersion)) { throw 'Could not read FILEVERSION from MANARA-Messenger.exe.' }
+  if ([string]::IsNullOrEmpty($installerVersion)) { throw 'Could not read FILEVERSION from lmc.exe.' }
 
   # The installer carries the whole release tree as ONE zip (extracted in the
   # background while the animation plays) plus the animation frames.
   $rel = (Resolve-Path (Join-Path $PSScriptRoot "..\..\$ExeFolder")).Path
   $payload = Join-Path $PSScriptRoot 'package\payload.zip'
   if (Test-Path $payload) { Remove-Item -Force $payload }
-  & tar.exe -a -c -f $payload --exclude 'vc_redist.x64.exe' -C $rel .
+  # The build output is lmc.exe; the installed program must carry the product name.
+  $stage = Join-Path $env:TEMP ('manara-stage-' + [guid]::NewGuid().ToString('N'))
+  Copy-Item -Recurse -Force $rel $stage
+  Rename-Item -LiteralPath (Join-Path $stage 'lmc.exe') -NewName 'MANARA-Messenger.exe'
+  & tar.exe -a -c -f $payload --exclude 'vc_redist.x64.exe' -C $stage .
+  Remove-Item -Recurse -Force $stage
   if ($LASTEXITCODE -ne 0 -or -not (Test-Path $payload)) { throw "tar failed to create payload.zip (exit $LASTEXITCODE)." }
   Write-Host ("payload.zip: {0:N1} MB" -f ((Get-Item $payload).Length / 1MB))
   $frames = Join-Path $PSScriptRoot 'package\frames'
