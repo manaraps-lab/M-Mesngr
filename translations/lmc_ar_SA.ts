@@ -1275,6 +1275,14 @@ File may not exist, or may not be compatible with this version of %2.</source>
         <translation>القائمة</translation>
     </message>
     <message>
+        <source>Switch to light mode</source>
+        <translation>التبديل إلى الوضع الفاتح</translation>
+    </message>
+    <message>
+        <source>Switch to dark mode</source>
+        <translation>التبديل إلى الوضع الداكن</translation>
+    </message>
+    <message>
         <source>Search people...</source>
         <translation>ابحث عن شخص...</translation>
     </message>

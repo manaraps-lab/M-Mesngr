@@ -55,6 +55,7 @@ lmcCore::lmcCore(void) {
   connect(pMainWindow, &lmcMainWindow::showTransfers, this, &lmcCore::showTransfers);
   connect(pMainWindow, &lmcMainWindow::showHistory, this, &lmcCore::showHistory);
   connect(pMainWindow, &lmcMainWindow::showSettings, this, &lmcCore::showSettings);
+  connect(pMainWindow, &lmcMainWindow::appearanceToggled, this, &lmcCore::settingsChanged);
   connect(pMainWindow, &lmcMainWindow::showHelp, this, &lmcCore::showHelp);
   connect(pMainWindow, &lmcMainWindow::showUpdate, this, &lmcCore::showUpdate);
   connect(pMainWindow, &lmcMainWindow::showAbout, this, &lmcCore::showAbout);

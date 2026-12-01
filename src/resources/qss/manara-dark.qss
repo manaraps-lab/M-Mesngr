@@ -85,6 +85,7 @@ QWidget#wgtToolBar QToolButton { color: #B4C0E6; font-size: 8pt; padding: 4px 0;
 QWidget#wgtToolBar QToolButton:hover { background: #162556; color: #FFFFFF; }
 QWidget#wgtToolBar QToolButton:disabled { color: #5C6896; }
 QToolButton#btnMainMenu { color: #EAF0FF; font-size: 16pt; font-weight: 700; border: none; padding: 0 8px; }
+QToolButton#btnThemeToggle { color: #EAF0FF; font-size: 14pt; border: none; padding: 0 6px; }
 QToolButton#btnMainMenu::menu-indicator { image: none; }
 QWidget#chatHeader { background: #0F1838; border-bottom: 1px solid #1E2A57; }
 QLabel#chatHeaderName { color: #EAF0FF; font-size: 12pt; font-weight: 700; }
@@ -139,6 +140,8 @@ QWidget#wgtSidebar QWidget#brandBar { background: transparent; }
 QWidget#wgtSidebar QLabel#brandName { color: #FFFFFF; }
 QWidget#wgtSidebar QLabel#brandSub { color: #FF9A4D; }
 QWidget#wgtSidebar QToolButton#btnMainMenu { color: #FFFFFF; }
+QWidget#wgtSidebar QToolButton#btnThemeToggle { color: #FFFFFF; }
+QWidget#wgtSidebar QToolButton#btnThemeToggle:hover { background: rgba(255,255,255,0.16); border-radius: 10px; }
 QWidget#wgtSidebar QToolButton#btnMainMenu:hover { background: rgba(255,255,255,0.12); border-radius: 10px; }
 QWidget#wgtSidebar QLineEdit#txtSearch { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); border-radius: 14px; padding: 7px 14px; color: #FFFFFF; placeholder-text-color: #C9D8FF; selection-background-color: #F97316; }
 QWidget#wgtSidebar QLineEdit#txtSearch:focus { border-color: #FF9A4D; }

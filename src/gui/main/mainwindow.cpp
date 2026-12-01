@@ -37,6 +37,7 @@
 #include <QtGlobal>
 #include "core/lmccategories.h"
 #include "core/shared.h"
+#include "app/application.h"
 #include "core/settings.h"
 #include "core/stdlocation.h"
 #include "core/soundplayer.h"
@@ -908,6 +909,28 @@ void lmcMainWindow::createBrandBar(void) {
   row->addWidget(name);
   row->addWidget(sub);
   row->addStretch(1);
+
+  // Light/dark switch right in the main window (same setting as Preferences > Mode).
+  QToolButton* themeButton = new QToolButton(bar);
+  themeButton->setObjectName("btnThemeToggle");
+  themeButton->setAutoRaise(true);
+  const auto refreshThemeButton = [themeButton]() {
+    const bool dark = Application::wantsDarkStyle();
+    themeButton->setText(dark ? QString::fromUtf8("\xE2\x98\x80") : QString::fromUtf8("\xE2\x98\xBE"));
+    themeButton->setToolTip(dark ? tr("Switch to light mode") : tr("Switch to dark mode"));
+  };
+  refreshThemeButton();
+  connect(themeButton, &QToolButton::clicked, this, [this, refreshThemeButton]() {
+    lmcSettings settings;
+    settings.setValue(IDS_APPEARANCE_MODE,
+                      Application::wantsDarkStyle() ? QStringLiteral("light") : QStringLiteral("dark"),
+                      IDS_APPEARANCE_MODE_VAL);
+    settings.sync();
+    Application::applyBuiltInStyle();
+    refreshThemeButton();
+    emit appearanceToggled();
+  });
+  row->addWidget(themeButton);
 
   // One menu button replaces the classic menu bar (same actions, same menus).
   QToolButton* menuButton = new QToolButton(bar);

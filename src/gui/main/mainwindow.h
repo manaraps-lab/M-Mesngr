@@ -73,6 +73,7 @@ signals:
   void showTransfers(void);
   void showHistory(void);
   void showSettings(void);
+  void appearanceToggled(void);
   void showHelp(QRect* pRect);
   void showUpdate(QRect* pRect);
   void showAbout(void);
