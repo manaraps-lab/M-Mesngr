@@ -30,7 +30,7 @@ inline QSet<QString>& seenPeers() {
   return peers;
 }
 
-//  Tries a TCP connection to every seen device at once (1.5 s limit) and explains each result.
+//  Tries a TCP connection to every seen device at once (3.5 s limit; Windows needs ~2 s to report a refusal) and explains each result.
 //  A successful connect proves the path from THIS device to that one; the other device's own report
 //  proves the opposite direction.
 inline QString reachabilitySection() {
@@ -77,7 +77,7 @@ inline QString reachabilitySection() {
     });
     s->connectToHost(QHostAddress(peers.at(i)), quint16(port));
   }
-  QTimer::singleShot(1500, &loop, &QEventLoop::quit);
+  QTimer::singleShot(3500, &loop, &QEventLoop::quit);
   loop.exec();
   for(int i = 0; i < peers.size(); i++) {
     const QHostAddress a(peers.at(i));
