@@ -347,6 +347,8 @@ void lmcMainWindow::addUser(User* pUser) {
     return;
 
   int index = Helper::statusIndexFromCode(pUser->status);
+  if(!pUser->address.isEmpty())
+    Diagnostics::seenPeers().insert(pUser->address);
 
   lmcUserTreeWidgetUserItem* pItem = new lmcUserTreeWidgetUserItem();
   pItem->setData(0, IdRole, pUser->id);

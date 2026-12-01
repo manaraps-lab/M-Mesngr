@@ -7,6 +7,11 @@
 #include <QFile>
 #include <QHostAddress>
 #include <QNetworkInterface>
+#include <QTcpSocket>
+#include <QEventLoop>
+#include <QTimer>
+#include <QSet>
+#include <memory>
 #include <QSysInfo>
 #include <QTextStream>
 #include <QGuiApplication>
@@ -18,6 +23,77 @@
 #include "settings.h"
 
 namespace Diagnostics {
+
+//  Addresses of devices seen this session; filled by the main window as people appear.
+inline QSet<QString>& seenPeers() {
+  static QSet<QString> peers;
+  return peers;
+}
+
+//  Tries a TCP connection to every seen device at once (1.5 s limit) and explains each result.
+//  A successful connect proves the path from THIS device to that one; the other device's own report
+//  proves the opposite direction.
+inline QString reachabilitySection() {
+  QString out;
+  QTextStream t(&out);
+  lmcSettings st;
+  int port = st.value(IDS_TCPPORT, IDS_TCPPORT_VAL).toString().trimmed().toInt();
+  if(port <= 0)
+    port = IDS_TCPPORT_LEGACY_VAL;  // default: the same fixed port as the legacy protocol
+  t << "\nReachability from this device (TCP port " << port << "):\n";
+  const QList<QString> peers = seenPeers().values();
+  if(peers.isEmpty()) {
+    t << "  no other device has been seen yet\n";
+    return out;
+  }
+  QList<QNetworkAddressEntry> mine;
+  for(const QNetworkInterface& ni : QNetworkInterface::allInterfaces()) {
+    if(!(ni.flags() & QNetworkInterface::IsUp) || (ni.flags() & QNetworkInterface::IsLoopBack))
+      continue;
+    for(const QNetworkAddressEntry& e : ni.addressEntries())
+      if(e.ip().protocol() == QAbstractSocket::IPv4Protocol)
+        mine << e;
+  }
+  QList<std::shared_ptr<QTcpSocket>> socks;
+  QList<QString> results;
+  QEventLoop loop;
+  int pending = peers.size();
+  for(int i = 0; i < peers.size(); i++) {
+    results << QStringLiteral("timeout (no answer: packets dropped, or device off)");
+    std::shared_ptr<QTcpSocket> s(new QTcpSocket());
+    socks << s;
+    QObject::connect(s.get(), &QTcpSocket::connected, &loop, [&, i]() {
+      results[i] = QStringLiteral("connected");
+      if(--pending == 0) loop.quit();
+    });
+    QObject::connect(s.get(), &QTcpSocket::errorOccurred, &loop, [&, i, s_ = s.get()](QAbstractSocket::SocketError e) {
+      if(e == QAbstractSocket::ConnectionRefusedError)
+        results[i] = QStringLiteral("refused (device reachable, program not listening or blocked by its firewall)");
+      else if(e == QAbstractSocket::NetworkError)
+        results[i] = QStringLiteral("unreachable (no route / rejected by router)");
+      else
+        results[i] = QStringLiteral("error: ") + s_->errorString();
+      if(--pending == 0) loop.quit();
+    });
+    s->connectToHost(QHostAddress(peers.at(i)), quint16(port));
+  }
+  QTimer::singleShot(1500, &loop, &QEventLoop::quit);
+  loop.exec();
+  for(int i = 0; i < peers.size(); i++) {
+    const QHostAddress a(peers.at(i));
+    bool same = false;
+    for(const QNetworkAddressEntry& e : mine)
+      if(a.isInSubnet(e.ip(), e.prefixLength()))
+        same = true;
+    t << "  " << peers.at(i) << "  "
+      << (a.isLoopback() ? "this device" : same ? "same subnet" : "DIFFERENT subnet (routed)") << "  ->  " << results.at(i)
+      << "\n";
+    socks.at(i)->abort();
+  }
+  t << "  (If devices on the other side show 'timeout' here AND this device shows 'timeout' in THEIR report,\n"
+       "   the router blocks both directions and needs a forward rule between the two networks.)\n";
+  return out;
+}
 inline QString report() {
   QString out;
   QTextStream t(&out);
@@ -48,6 +124,8 @@ inline QString report() {
         t << " " << e.ip().toString() << "/" << e.prefixLength();
     t << "\n";
   }
+
+  t << reachabilitySection();
 
   t << "\nSettings (people, folders and identifiers omitted):\n";
   lmcSettings s;

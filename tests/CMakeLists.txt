@@ -76,6 +76,10 @@ target_compile_definitions(tst_theme PRIVATE
 )
 set_tests_properties(theme PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# Diagnostics reachability probe (loopback server open / closed).
+lmc_add_unit_test(diagnostics unit/tst_diagnostics.cpp)
+set_tests_properties(diagnostics PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # ChatMessageModel: grouping/plainText/files, no network.
 lmc_add_unit_test(chatmodel unit/tst_chatmodel.cpp ../src/resource.qrc)
 set_tests_properties(chatmodel PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
