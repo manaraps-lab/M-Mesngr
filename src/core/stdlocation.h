@@ -16,7 +16,7 @@
 #define SL_HISTORYDB "lanmessenger.db"
 #define SL_FILESTORAGEDIR "Received Files"
 #define SL_CACHEDIR "cache"
-#define SL_RESOURCE "lmc.rcc"
+#define SL_RESOURCE "manara.rcc"
 #define SL_LANGDIR "lang"
 #define SL_SOUNDDIR "sounds"
 #define SL_THEMEDIR "themes"

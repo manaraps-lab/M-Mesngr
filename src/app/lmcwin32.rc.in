@@ -25,7 +25,7 @@ FILESUBTYPE     0x0L
             VALUE "FileVersion",      "@LMC_RC_VERSION_STR@\0"
             VALUE "InternalName",     "lanmsngr\0"
             VALUE "LegalCopyright",   "Copyright (C) 2026 LAN Messenger Project.\0"
-            VALUE "OriginalFilename", "lmc.exe\0"
+            VALUE "OriginalFilename", "MANARA-Messenger.exe\0"
             VALUE "ProductName",      "MANARA Messenger\0"
             VALUE "ProductVersion",   "@LMC_RC_VERSION_STR@\0"
         }

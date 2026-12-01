@@ -238,7 +238,7 @@ if(WIN32)
     message(STATUS "LMC Windows VERSIONINFO: ${LMC_RC_NUMERIC} (${LMC_RC_VERSION_STR})")
     configure_file(app/lmcwin32.rc.in ${CMAKE_CURRENT_BINARY_DIR}/lmcwin32.rc @ONLY)
     target_sources(lmc PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/lmcwin32.rc)
-    set_target_properties(lmc PROPERTIES OUTPUT_NAME lmc)
+    set_target_properties(lmc PROPERTIES OUTPUT_NAME MANARA-Messenger)
 elseif(APPLE)
     target_sources(lmc PRIVATE app/lmc.icns)
     set_source_files_properties(app/lmc.icns PROPERTIES
@@ -294,17 +294,17 @@ else()
 endif()
 
 # External resource bundle (2nd role of resource.qrc): looked up at runtime as
-# <appdir>/lmc.rcc, <appdir>/../share/lmc/lmc.rcc (Unix-only) or <datadir>/lmc/lmc.rcc
+# <appdir>/manara.rcc, <appdir>/../share/lmc/manara.rcc (Unix-only) or <datadir>/lmc/manara.rcc
 # (StdLocation::resourceFile()) and registered via QResource::registerResource.
 # The 1st role — embedding into the binary — is done by AUTORCC (resource.qrc in the sources).
 # Themes override embedded resources, so track content changes.
 file(GLOB_RECURSE LMC_RCC_INPUTS CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/resources/*)
 add_custom_command(
-    OUTPUT ${LMC_RUNTIME_DIR}/lmc.rcc
+    OUTPUT ${LMC_RUNTIME_DIR}/manara.rcc
     COMMAND ${CMAKE_COMMAND} -E make_directory ${LMC_RUNTIME_DIR}
     COMMAND Qt6::rcc -binary ${CMAKE_CURRENT_SOURCE_DIR}/resource.qrc
-            -o ${LMC_RUNTIME_DIR}/lmc.rcc
+            -o ${LMC_RUNTIME_DIR}/manara.rcc
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/resource.qrc ${LMC_RCC_INPUTS}
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     COMMENT "Building external resource bundle lmc.rcc"
@@ -409,7 +409,7 @@ endif()
 
 add_custom_target(lmc_runtime_files ALL
     DEPENDS
-        ${LMC_RUNTIME_DIR}/lmc.rcc
+        ${LMC_RUNTIME_DIR}/manara.rcc
         ${LMC_QM_OUTPUTS}
         ${LMC_QT_SYSTEM_QMS}
 )
@@ -446,7 +446,7 @@ else()
     install(TARGETS lmc RUNTIME DESTINATION .)
 endif()
 
-install(FILES ${LMC_RUNTIME_DIR}/lmc.rcc DESTINATION "${LMC_LAYOUT_BIN_DIR}")
+install(FILES ${LMC_RUNTIME_DIR}/manara.rcc DESTINATION "${LMC_LAYOUT_BIN_DIR}")
 # The app's own lang/*.qm (lrelease) plus Qt's lang/system/*.qm (copied at
 # configure time from the Qt used for the build).
 install(DIRECTORY ${LMC_RUNTIME_DIR}/lang/ DESTINATION "${LMC_LAYOUT_BIN_DIR}/lang"

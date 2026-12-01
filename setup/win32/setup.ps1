@@ -19,20 +19,20 @@ Set-StrictMode -Version Latest
 # restoring the caller's directory afterwards.
 Push-Location $PSScriptRoot
 try {
-  $exe = Join-Path $PSScriptRoot "..\..\$ExeFolder\lmc.exe"
-  if (-not (Test-Path $exe)) { throw "lmc.exe not found in $exe." }
+  $exe = Join-Path $PSScriptRoot "..\..\$ExeFolder\MANARA-Messenger.exe"
+  if (-not (Test-Path $exe)) { throw "MANARA-Messenger.exe not found in $exe." }
   $redist = Join-Path $PSScriptRoot "..\..\$ExeFolder\vc_redist.x64.exe"
   if (-not (Test-Path $redist)) { throw "vc_redist.x64.exe not found in $ExeFolder. Run windeployqt from a Visual Studio environment (vcvars) first." }
 
   # Stamps come from the exe: FileVersion string must match the argument,
   # numeric FileVersionRaw becomes the InstallerVersion.
   $vi = (Get-Item $exe).VersionInfo
-  if ([string]::IsNullOrEmpty($vi.FileVersion)) { throw 'Could not read FileVersion from lmc.exe.' }
+  if ([string]::IsNullOrEmpty($vi.FileVersion)) { throw 'Could not read FileVersion from MANARA-Messenger.exe.' }
   if ($vi.FileVersion -ne $ProductVersion) {
-    throw "lmc.exe FileVersion '$($vi.FileVersion)' != ProductVersion '$ProductVersion'."
+    throw "MANARA-Messenger.exe FileVersion '$($vi.FileVersion)' != ProductVersion '$ProductVersion'."
   }
   $installerVersion = "$($vi.FileVersionRaw)"
-  if ([string]::IsNullOrEmpty($installerVersion)) { throw 'Could not read FILEVERSION from lmc.exe.' }
+  if ([string]::IsNullOrEmpty($installerVersion)) { throw 'Could not read FILEVERSION from MANARA-Messenger.exe.' }
 
   # The installer carries the whole release tree as ONE zip (extracted in the
   # background while the animation plays) plus the animation frames.

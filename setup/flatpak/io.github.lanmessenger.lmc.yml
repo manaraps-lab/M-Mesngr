@@ -38,7 +38,7 @@ modules:
       - cmake -S . -B _flatpak-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLMC_VERSION=@VERSION@ -DLMC_BUILD_LMM=OFF
       - cmake --build _flatpak-build --target lmc lmc_runtime_files
       - install -Dm755 _flatpak-build/src/lmc /app/bin/lmc
-      - install -Dm644 _flatpak-build/src/runtime/lmc.rcc /app/share/lmc/lmc.rcc
+      - install -Dm644 _flatpak-build/src/runtime/manara.rcc /app/share/lmc/manara.rcc
       - mkdir -p /app/share/lmc
       - cp -r _flatpak-build/src/runtime/lang /app/share/lmc/lang
       - cp -r src/resources/sounds /app/share/lmc/sounds
