@@ -18,7 +18,11 @@ private slots:
     QVERIFY2(r.contains("this device"), qPrintable(r));
     server.close();
     r = Diagnostics::reachabilitySection();
-    QVERIFY2(r.contains("refused"), qPrintable(r));
+    // Linux reports a closed loopback port as "refused" at once; Windows keeps retrying
+    // loopback SYNs for several seconds, so the probe may end as "timeout". Either way the
+    // port must NOT be reported as open.
+    QVERIFY2(!r.contains("connected"), qPrintable(r));
+    QVERIFY2(r.contains("refused") || r.contains("timeout"), qPrintable(r));
     st.remove(IDS_TCPPORT);
   }
 };
