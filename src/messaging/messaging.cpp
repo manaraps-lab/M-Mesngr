@@ -6,6 +6,7 @@
 #include <QSysInfo>
 #include "network/network.h"
 #include "core/settings.h"
+#include "core/linkinfo.h"
 #include "core/stdlocation.h"
 #include "core/lmccategories.h"
 
@@ -56,7 +57,7 @@ void lmcMessaging::init(XmlMessage* pInitParams) {
 
   int nAvatar = pSettings->value(IDS_AVATAR, IDS_AVATAR_VAL).toInt();
   QString userNote = pSettings->value(IDS_NOTE, IDS_NOTE_VAL).toString();
-  uint userCaps = UC_File | UC_GroupMessage | UC_Folder;
+  uint userCaps = UC_File | UC_GroupMessage | UC_Folder | UC_Compact;
   localUser = new User(userId, IDA_VERSION, pNetwork->ipAddress, userName, userStatus,
                        QString(), nAvatar, userNote, StdLocation::avatarFile(),
                        QString::number(userCaps));
@@ -374,6 +375,7 @@ bool lmcMessaging::addUser(QString szUserId, QString szVersion, QString szAddres
 
   userList.append(User(szUserId, szVersion, szAddress, szName, szStatus, userGroupMap[szUserId],
                        nAvatar, szNote, QString(), szCaps));
+  pNetwork->setPeerCompact(szUserId, (szCaps.toUInt() & UC_Compact) != 0);
   if(!szStatus.isNull()) {
     XmlMessage xmlMessage;
     xmlMessage.addHeader(XN_FROM, szUserId);
@@ -453,6 +455,7 @@ void lmcMessaging::removeUser(QString szUserId) {
       emit messageReceived(MT_Status, &szUserId, &statusMsg);
       emit messageReceived(MT_Depart, &szUserId, NULL);
       userList.removeAt(index);
+      pNetwork->setPeerCompact(szUserId, false);
       return;
     }
 }
@@ -504,6 +507,17 @@ void lmcMessaging::addPendingMsg(qint64 msgId, MessageType type, QString* lpszUs
 void lmcMessaging::removePendingMsg(qint64 msgId) {
   for(int index = 0; index < pendingList.count(); index++) {
     if(pendingList[index].msgId == msgId) {
+      if(pendingList[index].type == MT_Ping && pendingList[index].retry == 0) {
+        //	An acknowledged first-try ping gives a real round-trip measurement.
+        const int sample = int(qMax<qint64>(0, pendingList[index].timeStamp.msecsTo(QDateTime::currentDateTime())));
+        User* peer = getUser(&pendingList[index].userId);
+        if(peer) {
+          const int before = LinkInfo::qualityLevel(peer->rttMs);
+          peer->rttMs = LinkInfo::smoothRtt(peer->rttMs, sample);
+          if(before != LinkInfo::qualityLevel(peer->rttMs))
+            emit peerLinkChanged(peer->id);
+        }
+      }
       pendingList[index].active = false;
       pendingList.removeAt(index);
       return;

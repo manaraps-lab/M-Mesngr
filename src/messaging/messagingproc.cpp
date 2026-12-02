@@ -4,6 +4,7 @@
 #include "core/lmccategories.h"
 #include "core/stdlocation.h"
 #include "messaging.h"
+#include "core/linkinfo.h"
 #include "message.h"
 #include "network/network.h"
 #include <QDir>
@@ -57,6 +58,15 @@ void lmcMessaging::sendMessage(MessageType type, QString* lpszUserId, XmlMessage
   case MT_Version:
     sendWebMessage(type, pMessage);
     break;
+  case MT_Action: {
+    //  Older peers do not know this message type: do not send it to them.
+    User* peer = lpszUserId ? getUser(lpszUserId) : NULL;
+    if(peer && (peer->caps & UC_Compact)) {
+      prepareMessage(type, msgId, false, lpszUserId, pMessage);
+      msgId++;
+    }
+    break;
+  }
   default:
     prepareMessage(type, msgId, false, lpszUserId, pMessage);
     msgId++;
@@ -140,6 +150,7 @@ void lmcMessaging::sendUserData(MessageType type, QueryOp op, QString* lpszUserI
   xmlMessage.addData(XN_NOTE, localUser->note);
   xmlMessage.addData(XN_USERCAPS, QString::number(localUser->caps));
   xmlMessage.addData(XN_SUBNETS, pNetwork->knownSubnets());
+  xmlMessage.addData(XN_NETTYPE, QString::number(LinkInfo::localNetType(localUser->address)));
   xmlMessage.addData(XN_QUERYOP, QueryOpNames[op]);
   QString szMessage = Message::addHeader(type, msgId, &localUser->id, lpszUserId, &xmlMessage);
   pNetwork->sendMessage(lpszUserId, lpszAddress, &szMessage);
@@ -293,6 +304,19 @@ void lmcMessaging::processMessage(MessageHeader* pHeader, XmlMessage* pMessage) 
     addUser(pMessage->data(XN_USERID), pMessage->data(XN_VERSION), pMessage->data(XN_ADDRESS),
             pMessage->data(XN_NAME), pMessage->data(XN_STATUS), QString(), pMessage->data(XN_NOTE),
             pMessage->data(XN_USERCAPS));
+    {
+      User* peer = getUser(&pHeader->userId);
+      if(peer) {
+        const int nt = LinkInfo::parseNetType(pMessage->data(XN_NETTYPE));
+        const bool first = (peer->rttMs < 0);
+        if(peer->netType != nt) {
+          peer->netType = nt;
+          emit peerLinkChanged(pHeader->userId);
+        }
+        if(first)
+          sendMessage(MT_Ping, &pHeader->userId, NULL); // first quality sample right away
+      }
+    }
     break;
   case MT_Broadcast:
     emit messageReceived(pHeader->type, &pHeader->userId, pMessage);
@@ -315,6 +339,14 @@ void lmcMessaging::processMessage(MessageHeader* pHeader, XmlMessage* pMessage) 
       emit messageReceived(pHeader->type, &pHeader->userId, pMessage);
     }
     //	send an acknowledgement
+    msgId = QString::number(pHeader->id);
+    reply.addData(XN_MESSAGEID, msgId);
+    sendMessage(MT_Acknowledge, &pHeader->userId, &reply);
+    break;
+  case MT_Action:
+    //  Duplicates (resends) are dropped; every action is acknowledged like a message.
+    if(addReceivedMsg(pHeader->id, pHeader->userId))
+      emit messageReceived(pHeader->type, &pHeader->userId, pMessage);
     msgId = QString::number(pHeader->id);
     reply.addData(XN_MESSAGEID, msgId);
     sendMessage(MT_Acknowledge, &pHeader->userId, &reply);

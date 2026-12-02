@@ -37,6 +37,7 @@
 #include "gui/files/transferwindow.h"
 #include "gui/history/historywindow.h"
 #include "gui/main/settingsdialog.h"
+#include "core/linkinfo.h"
 #include "gui/contacts/userinfowindow.h"
 #include "gui/contacts/userselectdialog.h"
 #include "gui/main/helpwindow.h"
@@ -48,6 +49,11 @@ lmcCore::lmcCore(void) {
   connect(pMessaging, &lmcMessaging::messageReceived, this, &lmcCore::receiveMessage);
   connect(pMessaging, &lmcMessaging::connectionStateChanged, this, &lmcCore::connectionStateChanged);
   pMainWindow = new lmcMainWindow();
+  connect(pMessaging, &lmcMessaging::peerLinkChanged, this, [this](QString userId) {
+    User* u = pMessaging->getUser(&userId);
+    if(u)
+      pMainWindow->setLink(userId, u->netType, LinkInfo::qualityLevel(u->rttMs), u->rttMs);
+  });
   connect(pMainWindow, &lmcMainWindow::appExiting, this, &lmcCore::exitApp);
   connect(pMainWindow, &lmcMainWindow::chatStarting, this, &lmcCore::startChat);
   connect(pMainWindow, &lmcMainWindow::chatRoomStarting, this, &lmcCore::startChatRoom);
@@ -477,6 +483,7 @@ void lmcCore::sendMessage(MessageType type, QString* lpszUserId, XmlMessage* pMe
   case MT_File:
   case MT_Avatar:
   case MT_Folder:
+  case MT_Action:
     pMessaging->sendMessage(type, lpszUserId, pMessage);
     break;
   case MT_Status:
@@ -761,6 +768,9 @@ void lmcCore::processMessage(MessageType type, QString* lpszUserId, XmlMessage* 
     processPublicMessage(type, lpszUserId, pMessage);
     break;
   case MT_Broadcast:
+    routeMessage(type, lpszUserId, pMessage);
+    break;
+  case MT_Action:
     routeMessage(type, lpszUserId, pMessage);
     break;
   case MT_Failed:

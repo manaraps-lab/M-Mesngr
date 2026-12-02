@@ -36,6 +36,7 @@ class lmcMainWindow : public QWidget {
   Q_OBJECT
 
 public:
+  void setLink(const QString& userId, int netType, int quality, int rttMs);
   //  Single-window mode: one-to-one chats live in a pane next to the people list.
   bool isSingleWindow() const { return singleWindow; }
   void embedChat(QWidget* chat);
@@ -150,6 +151,7 @@ private:
   QVBoxLayout* sideBox = nullptr;
   QSplitter* splitter = nullptr;
   QStackedWidget* chatStack = nullptr;
+  class NavRail* navRail = nullptr;
   QWidget* chatPlaceholder = nullptr;
   QLabel* chatHint = nullptr;
   void setUnread(const QString& userId, int count);

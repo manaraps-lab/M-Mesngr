@@ -351,4 +351,5 @@ bool lmcNetwork::getNetworkAddressEntry(QNetworkAddressEntry* pAddressEntry) {
 }
 
 void lmcNetwork::learnSubnets(const QString& csv) { pUdpNetwork->learnSubnetList(csv); }
+void lmcNetwork::setPeerCompact(const QString& userId, bool compact) { pTcpNetwork->setPeerCompact(userId, compact); }
 QString lmcNetwork::knownSubnets() const { return pUdpNetwork->knownSubnetList(); }

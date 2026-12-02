@@ -9,6 +9,7 @@
 #include "core/lmccategories.h"
 #include "core/shared.h"
 #include "core/crypto.h"
+#include "messaging/messagecodec.h"
 #include "tcpnetwork.h"
 #include "netstreamer.h"
 #include "datagram.h"
@@ -132,6 +133,13 @@ void lmcTcpNetwork::addConnectionNow(QString* lpszUserId, QString* lpszAddress, 
   msgStream->init();
 }
 
+void lmcTcpNetwork::setPeerCompact(const QString& userId, bool compact) {
+  if(compact)
+    compactPeers.insert(userId);
+  else
+    compactPeers.remove(userId);
+}
+
 void lmcTcpNetwork::sendMessage(QString* lpszReceiverId, QString* lpszData) {
   if(!isRunning) {
     qCWarning(lmcNetTcp(), "TCP server not running. Message not sent");
@@ -147,7 +155,11 @@ void lmcTcpNetwork::sendMessage(QString* lpszReceiverId, QString* lpszData) {
 
   if(msgStream) {
     qCDebug(lmcNetTcp(), "%s", qPrintable("Sending TCP data stream to user " + *lpszReceiverId));
-    QByteArray clearData = lpszData->toUtf8();
+    QByteArray clearData;
+    if(compactPeers.contains(*lpszReceiverId))
+      clearData = MessageCodec::encode(*lpszData);  // empty: shape not supported, send XML
+    if(clearData.isEmpty())
+      clearData = lpszData->toUtf8();
     QByteArray cipherData = crypto->encrypt(lpszReceiverId, clearData);
     if(cipherData.isEmpty()) {
       qCWarning(lmcNetTcp(), "Message could not be sent");
@@ -438,7 +450,15 @@ void lmcTcpNetwork::receiveMessage(QString* lpszUserId, QString* lpszAddress, QB
       qCWarning(lmcNetTcp(), "Message could not be retrieved");
       break;
     }
-    szMessage = QString::fromUtf8(clearData.data(), clearData.length());
+    if(MessageCodec::isCompact(clearData)) {
+      szMessage = MessageCodec::decode(clearData);
+      if(szMessage.isEmpty()) {
+        qCWarning(lmcNetTcp(), "Compact message rejected (malformed)");
+        break;
+      }
+    } else {
+      szMessage = QString::fromUtf8(clearData.data(), clearData.length());
+    }
     emit messageReceived(pHeader, &szMessage);
     break;
   default:

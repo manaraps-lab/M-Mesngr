@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
+#include "core/arabictext.h"
 #include "mainwindow.h"
 #include "core/mute.h"
 #include "core/diagnostics.h"
@@ -46,6 +47,8 @@
 #include "gui/widgets/imagepickeraction.h"
 #include "gui/chat/chatmessageview.h"
 #include "storage/historystore.h"
+#include "gui/widgets/screenshot.h"
+#include "gui/main/navrail.h"
 
 lmcMainWindow::lmcMainWindow(QWidget* parent, Qt::WindowFlags flags)
     : QWidget(parent, flags) {
@@ -70,9 +73,11 @@ lmcMainWindow::lmcMainWindow(QWidget* parent, Qt::WindowFlags flags)
     }
     delete old;
   }
-  QVBoxLayout* outer = new QVBoxLayout(this);
+  QHBoxLayout* outer = new QHBoxLayout(this);
   outer->setContentsMargins(0, 0, 0, 0);
   outer->setSpacing(0);
+  navRail = new NavRail(this);
+  outer->addWidget(navRail);
   splitter = new QSplitter(Qt::Horizontal, this);
   splitter->setObjectName("mainSplitter");
   splitter->setChildrenCollapsible(false);
@@ -219,6 +224,16 @@ void lmcMainWindow::setUnread(const QString& userId, int count) {
   if(!item)
     return;
   item->setData(0, UnreadRole, count);
+  ui.tvUserList->viewport()->update();
+}
+
+void lmcMainWindow::setLink(const QString& userId, int netType, int quality, int rttMs) {
+  QTreeWidgetItem* item = getUserItem(const_cast<QString*>(&userId));
+  if(!item)
+    return;
+  item->setData(0, NetTypeRole, netType);
+  item->setData(0, QualityRole, quality);
+  item->setToolTip(0, rttMs >= 0 ? tr("Response time: %1 ms").arg(rttMs) : QString());
   ui.tvUserList->viewport()->update();
 }
 
@@ -444,6 +459,8 @@ void lmcMainWindow::connectionStateChanged(bool connected) {
 }
 
 void lmcMainWindow::settingsChanged(bool init) {
+  if(navRail)
+    navRail->setDark(Application::wantsDarkStyle());
   showSysTray = pSettings->value(IDS_SYSTRAY, IDS_SYSTRAY_VAL).toBool();
   showSysTrayMsg = pSettings->value(IDS_SYSTRAYMSG, IDS_SYSTRAYMSG_VAL).toBool();
   //	this setting should be loaded only at window init
@@ -732,6 +749,7 @@ void lmcMainWindow::tvUserList_itemContextMenu(QTreeWidgetItem* pItem, QPoint& p
 
     const QString userId = pItem->data(0, IdRole).toString();
     const bool muted = Mute::isMuted(userId);
+    QAction* shotAction = fileCap ? pUserMenu->addAction(tr("Send screenshot")) : nullptr;
     QAction* muteSep = pUserMenu->addSeparator();
     QAction* muteAction = pUserMenu->addAction(muted ? tr("Unmute notifications") : tr("Mute notifications"));
     QAction* chosen = pUserMenu->exec(pos);
@@ -739,6 +757,15 @@ void lmcMainWindow::tvUserList_itemContextMenu(QTreeWidgetItem* pItem, QPoint& p
       Mute::setMuted(userId, !muted);
       pItem->setData(0, MutedRole, !muted);
       ui.tvUserList->viewport()->update();
+    }
+    if(shotAction && chosen == shotAction) {
+      QString path = ScreenShot::captureToTemp(this);
+      if(!path.isEmpty())
+        sendMessage(MT_File, const_cast<QString*>(&userId), &path);
+    }
+    if(shotAction) {
+      pUserMenu->removeAction(shotAction);
+      delete shotAction;
     }
     pUserMenu->removeAction(muteAction);
     pUserMenu->removeAction(muteSep);
@@ -910,27 +937,23 @@ void lmcMainWindow::createBrandBar(void) {
   row->addWidget(sub);
   row->addStretch(1);
 
-  // Light/dark switch right in the main window (same setting as Preferences > Mode).
-  QToolButton* themeButton = new QToolButton(bar);
-  themeButton->setObjectName("btnThemeToggle");
-  themeButton->setAutoRaise(true);
-  const auto refreshThemeButton = [themeButton]() {
-    const bool dark = Application::wantsDarkStyle();
-    themeButton->setText(dark ? QString::fromUtf8("\xE2\x98\x80") : QString::fromUtf8("\xE2\x98\xBE"));
-    themeButton->setToolTip(dark ? tr("Switch to light mode") : tr("Switch to dark mode"));
-  };
-  refreshThemeButton();
-  connect(themeButton, &QToolButton::clicked, this, [this, refreshThemeButton]() {
+  //  Light/dark switch lives in the navigation rail (same setting as Preferences > Mode).
+  navRail->setDark(Application::wantsDarkStyle());
+  connect(navRail, &NavRail::themeClicked, this, [this]() {
     lmcSettings settings;
     settings.setValue(IDS_APPEARANCE_MODE,
                       Application::wantsDarkStyle() ? QStringLiteral("light") : QStringLiteral("dark"),
                       IDS_APPEARANCE_MODE_VAL);
     settings.sync();
     Application::applyBuiltInStyle();
-    refreshThemeButton();
+    navRail->setDark(Application::wantsDarkStyle());
     emit appearanceToggled();
   });
-  row->addWidget(themeButton);
+  connect(navRail, &NavRail::chatsClicked, this, [this]() { ui.tvUserList->setFocus(); });
+  connect(navRail, &NavRail::filesClicked, this, &lmcMainWindow::trayFileAction_triggered);
+  connect(navRail, &NavRail::groupsClicked, this, &lmcMainWindow::chatRoomAction_triggered);
+  connect(navRail, &NavRail::broadcastClicked, this, &lmcMainWindow::userBroadcastAction_triggered);
+  connect(navRail, &NavRail::settingsClicked, this, &lmcMainWindow::traySettingsAction_triggered);
 
   // One menu button replaces the classic menu bar (same actions, same menus).
   QToolButton* menuButton = new QToolButton(bar);
@@ -1001,8 +1024,8 @@ void lmcMainWindow::applySearchFilter(const QString& text) {
     int shown = 0;
     for(int u = 0; u < group->childCount(); u++) {
       QTreeWidgetItem* item = group->child(u);
-      const bool match = needle.isEmpty() || item->text(0).contains(needle, Qt::CaseInsensitive) ||
-                         item->data(0, SubtextRole).toString().contains(needle, Qt::CaseInsensitive);
+      const bool match = needle.isEmpty() || ArabicText::contains(item->text(0), needle) ||
+                         ArabicText::contains(item->data(0, SubtextRole).toString(), needle);
       item->setHidden(!match);
       if(match)
         ++shown;

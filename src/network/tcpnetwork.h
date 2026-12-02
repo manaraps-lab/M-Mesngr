@@ -34,6 +34,8 @@ public:
   void setCrypto(lmcCrypto* pCrypto);
   void addConnection(QString* lpszUserId, QString* lpszAddress, int nPort = 0);
   void sendMessage(QString* lpszReceiverId, QString* lpszData);
+  //  Peers that announced UC_Compact get the compact wire form; everyone else plain XML.
+  void setPeerCompact(const QString& userId, bool compact);
   bool canSendTo(QString* lpszUserId);
   void initSendFile(QString* lpszReceiverId, QString* lpszAddress, QString* lpszData, int nPort = 0);
   void initReceiveFile(QString* lpszSenderId, QString* lpszAddress, QString* lpszData);
@@ -56,6 +58,7 @@ private slots:
   void receiveMessage(QString* lpszUserId, QString* lpszAddress, QByteArray& data);
 
 private:
+  QSet<QString> compactPeers;
   void addFileSocket(QString* lpszId, QString* lpszUserId, QTcpSocket* pSocket);
   void addMsgSocket(QString* lpszUserId, QTcpSocket* pSocket);
   void sendPublicKey(QString* lpszUserId);

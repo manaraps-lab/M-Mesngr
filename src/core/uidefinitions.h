@@ -67,6 +67,8 @@ enum ItemDataRole {
   SubtextRole,               //	Subtext to be displayed on the item
   CapsRole,                  //  The capabilities of the user
   UnreadRole,                //  Number of unread incoming items (messages / file offers)
+  NetTypeRole,               //  1 wired, 2 Wi-Fi, 0 unknown
+  QualityRole,               //  0 unknown, 1..4 bars
   MutedRole                  //  True when notifications for the user are muted
 };
 

@@ -2,12 +2,20 @@
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
 #include "chatwindow.h"
+#include "gui/chat/chatactions.h"
+#include <QFrame>
+#include <QLabel>
+#include <QPushButton>
+#include <QHBoxLayout>
 #include <QToolBar>
 #include <QToolButton>
 #include "core/mute.h"
 #include <QImage>
 #include <QStandardPaths>
 #include <QMessageBox>
+#include <QInputDialog>
+#include <QPainter>
+#include "gui/widgets/screenshot.h"
 #include <QGuiApplication>
 #include <QClipboard>
 #include <QMenu>
@@ -66,6 +74,52 @@ lmcChatWindow::lmcChatWindow(QWidget* parent, Qt::WindowFlags flags)
   pMessageLog = new ChatMessageView(ui.wgtLog);
   ui.logLayout->addWidget(pMessageLog);
   connect(pMessageLog, &ChatMessageView::messageSent, this, &lmcChatWindow::log_sendMessage);
+  connect(pMessageLog, &ChatMessageView::replyRequested, this, &lmcChatWindow::onReplyRequested);
+  connect(pMessageLog, &ChatMessageView::reactionRequested, this, &lmcChatWindow::onReactionRequested);
+  connect(pMessageLog, &ChatMessageView::editRequested, this, &lmcChatWindow::onEditRequested);
+  connect(pMessageLog, &ChatMessageView::deleteRequested, this, &lmcChatWindow::onDeleteRequested);
+  connect(pMessageLog, &ChatMessageView::pinRequested, this, &lmcChatWindow::onPinRequested);
+  connect(pMessageLog, &ChatMessageView::voteRequested, this, &lmcChatWindow::onVoteRequested);
+
+  //  Pinned announcement above the log (hidden while nothing is pinned).
+  pinBar = new QFrame(this);
+  pinBar->setObjectName("pinnedBar");
+  pinBar->setVisible(false);
+  {
+    QHBoxLayout* pinRow = new QHBoxLayout(pinBar);
+    pinRow->setContentsMargins(10, 4, 6, 4);
+    pinLabel = new QLabel(pinBar);
+    pinLabel->setObjectName("pinnedLabel");
+    pinLabel->setTextFormat(Qt::PlainText);
+    QPushButton* unpin = new QPushButton(QStringLiteral("\u2715"), pinBar);
+    unpin->setFlat(true);
+    unpin->setFixedSize(26, 26);
+    unpin->setAccessibleName(tr("Unpin"));
+    pinRow->addWidget(pinLabel, 1);
+    pinRow->addWidget(unpin);
+    connect(unpin, &QPushButton::clicked, this, [this]() {
+      if(!pinnedMid.isEmpty())
+        sendAction(QStringLiteral("pin"), pinnedMid, QStringLiteral("0"));
+    });
+  }
+  ui.logLayout->insertWidget(0, pinBar);
+
+  //  Bar above the composer that shows "Replying to ..." / "Editing message" with a cancel button.
+  modeBar = new QFrame(this);
+  modeBar->setObjectName("composerModeBar");
+  modeBar->setVisible(false);
+  QHBoxLayout* modeRow = new QHBoxLayout(modeBar);
+  modeRow->setContentsMargins(10, 4, 6, 4);
+  modeLabel = new QLabel(modeBar);
+  modeLabel->setObjectName("composerModeLabel");
+  QPushButton* modeCancel = new QPushButton(QStringLiteral("\u2715"), modeBar);
+  modeCancel->setFlat(true);
+  modeCancel->setFixedSize(26, 26);
+  modeCancel->setAccessibleName(tr("Cancel"));
+  modeRow->addWidget(modeLabel, 1);
+  modeRow->addWidget(modeCancel);
+  connect(modeCancel, &QPushButton::clicked, this, &lmcChatWindow::clearComposerMode);
+  ui.verticalLayout_3->insertWidget(1, modeBar);
 
   pMessageLog->installEventFilter(this);
   ui.txtMessage->installEventFilter(this);
@@ -284,6 +338,7 @@ void lmcChatWindow::init(User* pLocalUser, User* pRemoteUser, bool connected) {
       pMessageLog->peerName = peerNames.value(peerId);
     }
   }
+  refreshPinBar();
 }
 
 void lmcChatWindow::enableLoopbackEcho(void) {
@@ -353,6 +408,11 @@ void lmcChatWindow::receiveMessage(MessageType type, QString* lpszUserId, XmlMes
     break;
   case MT_ChatState:
     appendMessageLog(type, pLogId, &senderName, pMessage);
+    break;
+  case MT_Action:
+    pMessageLog->applyAction(pMessage->data(XN_ACTION), pMessage->data(XN_TARGET), senderId,
+                             pMessage->data(XN_VALUE));
+    refreshPinBar();
     break;
   case MT_Status:
     data = pMessage->data(XN_STATUS);
@@ -691,6 +751,19 @@ void lmcChatWindow::btnFolder_clicked(void) {
   }
 }
 
+void lmcChatWindow::btnScreenshot_clicked(void) {
+  if((peerCaps.value(peerId) & UC_File) != UC_File)
+    return;
+  const QString path = ScreenShot::captureToTemp(this);
+  if(path.isEmpty()) {
+    QMessageBox::warning(this, windowTitle(), tr("Could not capture the screen."));
+    return;
+  }
+  QMimeData tmp;
+  tmp.setUrls(QList<QUrl>() << QUrl::fromLocalFile(path));
+  handleFileDrop(&tmp);
+}
+
 void lmcChatWindow::btnSave_clicked(void) {
   QString dir = pSettings->value(IDS_SAVEPATH, IDS_SAVEPATH_VAL).toString();
   QString fileName = QFileDialog::getSaveFileName(this, tr("Save Conversation"), dir,
@@ -792,6 +865,46 @@ void lmcChatWindow::createToolBar(void) {
   bool folderCap = ((peerCaps.value(peerId) & UC_Folder) == UC_Folder);
   pFolderAction->setEnabled(folderCap);
 
+  {
+    //  Painted bar-chart icon in the toolbar's own text colour (no image asset needed).
+    QIcon pollIcon;
+    for(int px : {16, 24, 32, 48}) {
+      QPixmap pm(px, px);
+      pm.fill(Qt::transparent);
+      QPainter p(&pm);
+      p.setRenderHint(QPainter::Antialiasing, true);
+      p.setPen(Qt::NoPen);
+      p.setBrush(pToolBar->palette().color(QPalette::ButtonText));
+      const qreal w = px / 6.0;
+      p.drawRoundedRect(QRectF(px * 0.14, px * 0.50, w, px * 0.36), 1, 1);
+      p.drawRoundedRect(QRectF(px * 0.42, px * 0.22, w, px * 0.64), 1, 1);
+      p.drawRoundedRect(QRectF(px * 0.70, px * 0.38, w, px * 0.48), 1, 1);
+      pollIcon.addPixmap(pm);
+    }
+    pPollAction = ActionHelper::createAction(pToolBar, tr("New &Poll..."), this, &lmcChatWindow::btnPoll_clicked,
+                                             pollIcon);
+    pPollAction->setToolTip(tr("Create a quick poll"));
+
+    QIcon shotIcon;
+    for(int px : {16, 24, 32, 48}) {
+      QPixmap pm(px, px);
+      pm.fill(Qt::transparent);
+      QPainter p(&pm);
+      p.setRenderHint(QPainter::Antialiasing, true);
+      const QColor ink = pToolBar->palette().color(QPalette::ButtonText);
+      p.setPen(QPen(ink, qMax(1.0, px / 14.0)));
+      p.setBrush(Qt::NoBrush);
+      p.drawRoundedRect(QRectF(px * 0.12, px * 0.2, px * 0.76, px * 0.56), 2, 2);
+      p.drawLine(QPointF(px * 0.35, px * 0.86), QPointF(px * 0.65, px * 0.86));
+      p.drawLine(QPointF(px * 0.5, px * 0.76), QPointF(px * 0.5, px * 0.86));
+      shotIcon.addPixmap(pm);
+    }
+    pScreenAction = ActionHelper::createAction(pToolBar, tr("Send &Screenshot"), this,
+                                               &lmcChatWindow::btnScreenshot_clicked, shotIcon,
+                                               QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S));
+    pScreenAction->setToolTip(tr("Send a screenshot (Ctrl+Shift+S)"));
+    pScreenAction->setEnabled((peerCaps.value(peerId) & UC_File) == UC_File);
+  }
   pToolBar->addSeparator();
 
   pSaveAction = ActionHelper::createAction(pToolBar, "&Save As...", this, &lmcChatWindow::btnSave_clicked,
@@ -819,6 +932,14 @@ void lmcChatWindow::setUIText(void) {
   pFileAction->setText(tr("Send A &File..."));
   pFolderAction->setText(tr("Send A Fol&der..."));
   pSaveAction->setText(tr("&Save As..."));
+  if(pPollAction) {
+    pPollAction->setText(tr("New &Poll..."));
+    pPollAction->setToolTip(tr("Create a quick poll"));
+  }
+  if(pScreenAction) {
+    pScreenAction->setText(tr("Send &Screenshot"));
+    pScreenAction->setToolTip(tr("Send a screenshot (Ctrl+Shift+S)"));
+  }
   pHistoryAction->setText(tr("&History"));
   pTransferAction->setText(tr("File &Transfers"));
   if(!groupMode) {
@@ -841,6 +962,132 @@ void lmcChatWindow::setUIText(void) {
   showStatus(IT_Ok, true); //	this will force the info label to retranslate
 }
 
+void lmcChatWindow::setComposerMode(const QString& label) {
+  modeLabel->setText(label);
+  modeBar->setVisible(true);
+  ui.txtMessage->setFocus();
+}
+
+void lmcChatWindow::clearComposerMode() {
+  replyMid.clear();
+  replyName.clear();
+  replyText.clear();
+  if(!editMid.isEmpty())
+    ui.txtMessage->clear();
+  editMid.clear();
+  modeBar->setVisible(false);
+}
+
+void lmcChatWindow::onReplyRequested(const QString& mid) {
+  QString text, name;
+  if(!pMessageLog->messageInfo(mid, &text, &name))
+    return;
+  clearComposerMode();
+  replyMid = mid;
+  replyName = name;
+  replyText = ChatActions::snippet(text);
+  setComposerMode(tr("Replying to %1: %2").arg(name, replyText));
+}
+
+void lmcChatWindow::onEditRequested(const QString& mid) {
+  QString text, name;
+  if(!pMessageLog->messageInfo(mid, &text, &name))
+    return;
+  clearComposerMode();
+  editMid = mid;
+  ui.txtMessage->setPlainText(text);
+  setComposerMode(tr("Editing message"));
+}
+
+void lmcChatWindow::refreshPinBar() {
+  QString mid, text, name;
+  if(pMessageLog->lastPinned(&mid, &text, &name)) {
+    pinnedMid = mid;
+    pinLabel->setText(tr("Pinned - %1: %2").arg(name, ChatActions::snippet(text, 160)));
+    pinBar->setVisible(true);
+  } else {
+    pinnedMid.clear();
+    pinBar->setVisible(false);
+  }
+}
+
+void lmcChatWindow::onPinRequested(const QString& mid, bool pin) {
+  sendAction(QStringLiteral("pin"), mid, pin ? QStringLiteral("1") : QStringLiteral("0"));
+}
+
+void lmcChatWindow::onVoteRequested(const QString& mid, const QString& key) {
+  sendAction(QStringLiteral("vote"), mid, key);
+}
+
+//  Quick poll: first line is the question, the next 2-4 lines are the options.
+void lmcChatWindow::btnPoll_clicked(void) {
+  if(!bConnected)
+    return;
+  bool ok = false;
+  const QString input = QInputDialog::getMultiLineText(
+      this, tr("New poll"), tr("First line: the question. Next 2 to 4 lines: the options."), QString(), &ok);
+  if(!ok)
+    return;
+  QString question;
+  QStringList options;
+  if(!ChatActions::parsePoll(input, &question, &options)) {
+    QMessageBox::information(this, tr("New poll"), tr("A poll needs a question and 2 to 4 options, one per line."));
+    return;
+  }
+  MessageType type = groupMode ? MT_GroupMessage : MT_Message;
+  XmlMessage xmlMessage;
+  xmlMessage.addHeader(XN_TIME, QString::number(QDateTime::currentDateTime().toMSecsSinceEpoch()));
+  xmlMessage.addData(XN_MID, ChatActions::newMid());
+  xmlMessage.addData(XN_POLL, QString::number(options.size()));
+  const QString body = ChatActions::pollBody(question, options);
+  if(groupMode) {
+    xmlMessage.addData(XN_THREAD, threadId);
+    xmlMessage.addData(XN_GROUPMESSAGE, body);
+  } else
+    xmlMessage.addData(XN_MESSAGE, body);
+  appendMessageLog(MT_Message, &localId, &localName, &xmlMessage);
+  QHash<QString, QString>::const_iterator index = peerIds.constBegin();
+  while(index != peerIds.constEnd()) {
+    QString userId = index.value();
+    emit messageSent(type, &userId, &xmlMessage);
+    ++index;
+  }
+}
+
+void lmcChatWindow::onReactionRequested(const QString& mid, const QString& key) {
+  sendAction(QStringLiteral("react"), mid, key);
+}
+
+void lmcChatWindow::onDeleteRequested(const QString& mid) {
+  if(QMessageBox::question(this, tr("Delete message"), tr("Delete this message for everyone in the chat?")) !=
+     QMessageBox::Yes)
+    return;
+  sendAction(QStringLiteral("delete"), mid, QString());
+}
+
+//  Applies the action to the local log first (the author check and the toggle are the same code
+//  the peers run), then tells every peer of this conversation.
+void lmcChatWindow::sendAction(const QString& action, const QString& mid, const QString& value) {
+  if(!pMessageLog->applyAction(action, mid, localId, value))
+    return;
+  refreshPinBar();
+  if(!bConnected)
+    return;
+  QHash<QString, QString>::const_iterator index = peerIds.constBegin();
+  while(index != peerIds.constEnd()) {
+    XmlMessage xml;
+    xml.addHeader(XN_TIME, QString::number(QDateTime::currentDateTime().toMSecsSinceEpoch()));
+    xml.addData(XN_ACTION, action);
+    xml.addData(XN_TARGET, mid);
+    xml.addData(XN_VALUE, value);
+    if(groupMode)
+      xml.addData(XN_THREAD, threadId);
+    QString userId = index.value();
+    emit messageSent(MT_Action, &userId, &xml);
+    ++index;
+  }
+}
+
 void lmcChatWindow::sendMessage(void) {
   if(ui.txtMessage->document()->isEmpty())
     return;
@@ -851,9 +1098,27 @@ void lmcChatWindow::sendMessage(void) {
     QFont font = ui.txtMessage->font();
     font.setPointSize(ui.txtMessage->fontPointSize());
 
+    //  Editing an earlier message sends an edit action instead of a new message.
+    if(!editMid.isEmpty()) {
+      const QString mid = editMid;
+      clearComposerMode();
+      if(!szMessage.trimmed().isEmpty())
+        sendAction(QStringLiteral("edit"), mid, szMessage);
+      ui.txtMessage->clear();
+      ui.txtMessage->setFocus();
+      return;
+    }
+
     MessageType type = groupMode ? MT_GroupMessage : MT_Message;
     XmlMessage xmlMessage;
     xmlMessage.addHeader(XN_TIME, QString::number(QDateTime::currentDateTime().toMSecsSinceEpoch()));
+    xmlMessage.addData(XN_MID, ChatActions::newMid());
+    if(!replyMid.isEmpty()) {
+      xmlMessage.addData(XN_REPLYTO, replyMid);
+      xmlMessage.addData(XN_REPLYNAME, replyName);
+      xmlMessage.addData(XN_REPLYTEXT, replyText);
+      clearComposerMode();
+    }
     if(messageFontSet)
       xmlMessage.addData(XN_FONT, font.toString());
     if(messageColorSet)

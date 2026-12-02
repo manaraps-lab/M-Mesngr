@@ -80,9 +80,27 @@ void BubbleDelegate::invalidateCache() {
     delete it.value().doc;
   cache.clear();
   avatars.clear();
+  sizes.clear();
+}
+
+void BubbleDelegate::invalidateSizes() {
+  sizes.clear();
+  sizesKey = -1;
+}
+
+void BubbleDelegate::invalidateSizeRows(int first, int last) {
+  const int end = qMin(last, int(sizes.size()) - 1);
+  for(int row = qMax(first, 0); row <= end; ++row)
+    sizes[row] = QSize();
+}
+
+void BubbleDelegate::invalidateSizesFrom(int first) {
+  if(first < sizes.size())
+    sizes.resize(qMax(first, 0));
 }
 
 void BubbleDelegate::noteViewportWidth(int viewportWidth) {
+  invalidateSizes();
   for(auto it = cache.begin(); it != cache.end();) {
     if(it.value().width != viewportWidth) {
       delete it.value().doc;
@@ -295,6 +313,26 @@ QString BubbleDelegate::rowHtml(const QModelIndex& index, const ResolvedRow& row
                                       display.trimMessage, display.allowLinks,
                                       display.pathToLink, font.family());
   }
+  if(!isFile) {
+    //  Local meta around the message: quoted reply above, edited mark and reactions below.
+    //  The quote text is peer content: decodeBody escapes it like any message body.
+    const QString quote = index.data(ChatMessageModel::ReplyRole).toString();
+    const QColor muted = Theme::pick(row.text, darkMode);
+    const QString mutedCss = QStringLiteral("color:%1;font-size:%2pt;").arg(muted.name()).arg(qMax(8.0, localPointSize() - 1.5));
+    if(!quote.isEmpty() && !index.data(ChatMessageModel::DeletedRole).toBool()) {
+      const int nl = quote.indexOf(QLatin1Char('\n'));
+      const QString who = RowHtmlBuilder::decodeBody(quote.left(nl), false, false, false, font.family());
+      const QString what = RowHtmlBuilder::decodeBody(quote.mid(nl + 1), false, false, false, font.family());
+      body = QStringLiteral("<table width='100%' cellspacing='0' cellpadding='5'><tr><td style='background-color:%1;'>"
+                            "<div style='%2'><b>%3</b></div><div style='%2'>%4</div></td></tr></table>")
+               .arg(darkMode ? QStringLiteral("#00000033") : QStringLiteral("#0000000f"), mutedCss, who, what) + body;
+    }
+    if(index.data(ChatMessageModel::EditedRole).toBool())
+      body += QStringLiteral("<div style='%1'>%2</div>").arg(mutedCss, tr("edited"));
+    const QString reactions = index.data(ChatMessageModel::ReactionsRole).toString();
+    if(!reactions.isEmpty())
+      body += QStringLiteral("<div style='%1'>%2</div>").arg(mutedCss, reactions.toHtmlEscaped());
+  }
   QString html = QStringLiteral("<div style='%1'>%2</div>").arg(style, body);
   const QString head = index.data(ChatMessageModel::HeaderRole).toString();
   if(!isFile && !head.isEmpty()) {
@@ -359,7 +397,11 @@ QString BubbleDelegate::contentRev(const QModelIndex& index) const {
   QString today;
   if(!dateLabel.isEmpty())
     today = QDate::currentDate().toString(Qt::ISODate);
-  return QStringLiteral("%1|%2|%3|%4|%5|%6|%7|%8")
+  const QString extras = index.data(ChatMessageModel::ReplyRole).toString() + QLatin1Char('#') +
+                         index.data(ChatMessageModel::ReactionsRawRole).toString() + QLatin1Char('#') +
+                         QString::number(index.data(ChatMessageModel::EditedRole).toBool()) +
+                         QString::number(index.data(ChatMessageModel::DeletedRole).toBool());
+  return QStringLiteral("%1|%2|%3|%4|%5|%6|%7|%8|%9")
     .arg(textLen)
     .arg(static_cast<quint64>(textHash))
     .arg(static_cast<quint64>(qHash(avatar + fileOp + user + time)))
@@ -367,7 +409,8 @@ QString BubbleDelegate::contentRev(const QModelIndex& index) const {
     .arg(index.data(ChatMessageModel::OwnRole).toBool())
     .arg(index.data(ChatMessageModel::TypeRole).toInt())
     .arg(dateLabel)
-    .arg(today);
+    .arg(today)
+    .arg(static_cast<quint64>(qHash(extras)));
 }
 
 QString BubbleDelegate::cacheKey(const QModelIndex& index, int viewportWidth) const {
@@ -628,8 +671,27 @@ void BubbleDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option
 
 QSize BubbleDelegate::sizeHint(const QStyleOptionViewItem& option,
                                const QModelIndex& index) const {
-  const CacheEntry& e = entryFor(index, viewWidth(option));
-  return e.geo.size;
+  const int width = viewWidth(option);
+  qreal dpr = 1.0;
+  if(QWidget* w = qobject_cast<QWidget*>(parent()))
+    dpr = w->devicePixelRatioF();
+  const int key = width * 1000 + int(dpr * 100);
+  if(key != sizesKey || index.model() != sizesModel) {
+    sizes.clear();
+    sizesKey = key;
+    sizesModel = index.model();
+  }
+  const int row = index.row();
+  if(row >= 0) {
+    if(row >= sizes.size())
+      sizes.resize(row + 1);
+    if(sizes.at(row).isValid())
+      return sizes.at(row);
+  }
+  const QSize size = entryFor(index, width).geo.size;
+  if(row >= 0 && size.isValid())
+    sizes[row] = size;
+  return size;
 }
 
 QString BubbleDelegate::anchorAt(const QPoint& pos, const QStyleOptionViewItem& option,

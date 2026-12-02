@@ -41,6 +41,11 @@ public:
   void setMode(Theme::Mode mode, bool systemDark);
   void setDisplaySettings(const DisplaySettings& settings);
   void invalidateCache();
+  //  Row heights are kept in a light cache so a layout pass over a long chat does not
+  //  rebuild a QTextDocument per row. The view invalidates it from the model's signals.
+  void invalidateSizes();
+  void invalidateSizeRows(int first, int last);
+  void invalidateSizesFrom(int first);
   void noteViewportWidth(int viewportWidth);
 
   void paint(QPainter* painter, const QStyleOptionViewItem& option,
@@ -125,5 +130,8 @@ private:
   int wordAnchorStart = 0;
   int wordAnchorEnd = 0;
   mutable QMap<QString, CacheEntry> cache;
+  mutable QVector<QSize> sizes;   // per row; invalid QSize = not measured
+  mutable const QAbstractItemModel* sizesModel = nullptr;
+  mutable int sizesKey = -1;      // width*1000+dpr*100 the vector was measured at
   mutable QMap<QString, QPixmap> avatars;
 };

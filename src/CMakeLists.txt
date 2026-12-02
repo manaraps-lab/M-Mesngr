@@ -48,6 +48,7 @@ add_library(lmc_core STATIC
     app/singleinstance.cpp
     core/lmcstrings.cpp
     gui/main/mainwindow.cpp
+    gui/main/navrail.cpp
     messaging/message.cpp
     messaging/messaging.cpp
     messaging/messagingproc.cpp
@@ -71,7 +72,14 @@ add_library(lmc_core STATIC
     gui/contacts/usertreewidget.cpp
     network/webnetwork.cpp
     messaging/xmlmessage.cpp
+    messaging/messagecodec.cpp
+    core/arabictext.cpp
+    core/linkinfo.cpp
+    gui/chat/chatactions.cpp
+    gui/widgets/screenshot.cpp
     gui/widgets/actionhelper.h
+    gui/widgets/screenshot.h
+    gui/main/navrail.h
     gui/main/aboutdialog.h
     gui/chat/broadcastwindow.h
     gui/chat/bubbledelegate.h
@@ -138,6 +146,10 @@ add_library(lmc_core STATIC
     gui/contacts/usertreewidget.h
     network/webnetwork.h
     messaging/xmlmessage.h
+    messaging/messagecodec.h
+    core/arabictext.h
+    core/linkinfo.h
+    gui/chat/chatactions.h
     gui/main/aboutdialog.ui
     gui/chat/broadcastwindow.ui
     gui/chat/chatroomwindow.ui

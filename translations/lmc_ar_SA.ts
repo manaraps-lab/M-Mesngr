@@ -129,6 +129,10 @@
         <source>You</source>
         <translation>أنت</translation>
     </message>
+    <message>
+        <source>edited</source>
+        <translation>معدّلة</translation>
+    </message>
 </context>
 <context>
     <name>ChatHelper</name>
@@ -199,6 +203,10 @@
         <source>Completed</source>
         <translation>مكتمل</translation>
     </message>
+    <message>
+        <source>This message was deleted</source>
+        <translation>تم حذف هذه الرسالة</translation>
+    </message>
 </context>
 <context>
     <name>ChatMessageView</name>
@@ -233,6 +241,34 @@
     <message>
         <source>Cancel</source>
         <translation>الغاء</translation>
+    </message>
+    <message>
+        <source>&amp;Reply</source>
+        <translation>&amp;رد</translation>
+    </message>
+    <message>
+        <source>React %1</source>
+        <translation>تفاعل %1</translation>
+    </message>
+    <message>
+        <source>&amp;Edit</source>
+        <translation>&amp;تعديل</translation>
+    </message>
+    <message>
+        <source>&amp;Delete</source>
+        <translation>&amp;حذف</translation>
+    </message>
+    <message>
+        <source>Vote %1</source>
+        <translation>تصويت %1</translation>
+    </message>
+    <message>
+        <source>&amp;Unpin</source>
+        <translation>إلغاء &amp;التثبيت</translation>
+    </message>
+    <message>
+        <source>&amp;Pin</source>
+        <translation>&amp;تثبيت</translation>
     </message>
 </context>
 <context>
@@ -1150,6 +1186,66 @@
         <source>Send message</source>
         <translation>إرسال الرسالة</translation>
     </message>
+    <message>
+        <source>Replying to %1: %2</source>
+        <translation>رد على %1: %2</translation>
+    </message>
+    <message>
+        <source>Editing message</source>
+        <translation>تعديل الرسالة</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Delete message</source>
+        <translation>حذف الرسالة</translation>
+    </message>
+    <message>
+        <source>Delete this message for everyone in the chat?</source>
+        <translation>حذف هذه الرسالة عند جميع المشاركين في المحادثة؟</translation>
+    </message>
+    <message>
+        <source>Pinned - %1: %2</source>
+        <translation>مثبّتة - %1: %2</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>إلغاء التثبيت</translation>
+    </message>
+    <message>
+        <source>New poll</source>
+        <translation>استطلاع جديد</translation>
+    </message>
+    <message>
+        <source>First line: the question. Next 2 to 4 lines: the options.</source>
+        <translation>السطر الأول: السؤال. ثم من سطرين إلى 4 أسطر: الخيارات.</translation>
+    </message>
+    <message>
+        <source>A poll needs a question and 2 to 4 options, one per line.</source>
+        <translation>يحتاج الاستطلاع إلى سؤال وخيارين إلى 4 خيارات، كل خيار في سطر.</translation>
+    </message>
+    <message>
+        <source>New &amp;Poll...</source>
+        <translation>استطلاع &amp;جديد...</translation>
+    </message>
+    <message>
+        <source>Create a quick poll</source>
+        <translation>إنشاء استطلاع سريع</translation>
+    </message>
+    <message>
+        <source>Send &amp;Screenshot</source>
+        <translation>إرسال لقطة &amp;شاشة</translation>
+    </message>
+    <message>
+        <source>Send a screenshot (Ctrl+Shift+S)</source>
+        <translation>إرسال لقطة شاشة (Ctrl+Shift+S)</translation>
+    </message>
+    <message>
+        <source>Could not capture the screen.</source>
+        <translation>تعذّر التقاط الشاشة.</translation>
+    </message>
 </context>
 <context>
     <name>lmcCore</name>
@@ -1441,6 +1537,14 @@ File may not exist, or may not be compatible with this version of %2.</source>
     <message>
         <source>%1 will continue to run in the background. Activate this icon to restore the application window.</source>
         <translation>%1 سوف يستمر في التشغيل الخلفي. تفعيل هذا الرمز لاستعادة نافذة البرنامج.</translation>
+    </message>
+    <message>
+        <source>Response time: %1 ms</source>
+        <translation>زمن الاستجابة: %1 مللي ثانية</translation>
+    </message>
+    <message>
+        <source>Send screenshot</source>
+        <translation>إرسال لقطة شاشة</translation>
     </message>
 </context>
 <context>
@@ -1747,5 +1851,67 @@ File may not exist, or may not be compatible with this version of %2.</source>
     <message><source>What name should people see?</source><translation>ما الاسم الذي تريد أن يراه الآخرون؟</translation></message>
     <message><source>People on your private network appear automatically. File contents are checked for integrity (SHA-256) but are not encrypted, so use MANARA only on networks you trust.</source><translation>يظهر الأشخاص على شبكتك الخاصة تلقائيًا. يُفحص محتوى الملفات بـ SHA-256 لاكتشاف التلف لكنه غير مشفّر، لذا استخدم MANARA على شبكات تثق بها فقط.</translation></message>
     <message><source>Start</source><translation>ابدأ</translation></message>
+</context>
+<context>
+    <name>lmcUserTreeWidgetDelegate</name>
+    <message>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <source>Wired</source>
+        <translation>كابل</translation>
+    </message>
+</context>
+<context>
+    <name>NavRail</name>
+    <message>
+        <source>Chats</source>
+        <translation>المحادثات</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>الملفات</translation>
+    </message>
+    <message>
+        <source>Received files and transfers</source>
+        <translation>الملفات المستلمة والنقل</translation>
+    </message>
+    <message>
+        <source>Groups</source>
+        <translation>المجموعات</translation>
+    </message>
+    <message>
+        <source>New group chat</source>
+        <translation>محادثة جماعية جديدة</translation>
+    </message>
+    <message>
+        <source>Broadcast</source>
+        <translation>رسالة للجميع</translation>
+    </message>
+    <message>
+        <source>Send a message to everyone</source>
+        <translation>إرسال رسالة إلى الجميع</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>الإعدادات</translation>
+    </message>
+    <message>
+        <source>Preferences</source>
+        <translation>التفضيلات</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>المظهر</translation>
+    </message>
+    <message>
+        <source>Switch to light mode</source>
+        <translation>التحويل إلى الوضع الفاتح</translation>
+    </message>
+    <message>
+        <source>Switch to dark mode</source>
+        <translation>التحويل إلى الوضع الداكن</translation>
+    </message>
 </context>
 </TS>

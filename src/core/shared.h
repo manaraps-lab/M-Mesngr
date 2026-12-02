@@ -23,7 +23,9 @@ struct User {
   QString group;
   QString note;
   QString avatarPath;
-  uint caps;
+  uint caps = 0;
+  int netType = 0;  // LinkInfo::NetType advertised by the peer
+  int rttMs = -1;   // smoothed measured round trip, -1 unknown
 
   User(void) {}
   User(QString szId, QString szVersion, QString szAddress, QString szName, QString szStatus, QString szGroup,

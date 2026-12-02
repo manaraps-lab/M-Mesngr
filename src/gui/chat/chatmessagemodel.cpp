@@ -5,6 +5,7 @@
 #include <QHash>
 
 #include "core/shared.h"
+#include "gui/chat/chatactions.h"
 #include "gui/chat/chatdefinitions.h"
 #include "gui/chat/chattextguard.h"
 
@@ -37,6 +38,97 @@ ChatMessageModel::ChatMessageModel(QObject* parent)
   sendFileMap.clear();
   receiveFileMap.clear();
   hasData = false;
+}
+
+int ChatMessageModel::rowForMid(const QString& mid) const {
+  if(!ChatActions::validMid(mid))
+    return -1;
+  for(int i = messageLog.count() - 1; i >= 0; --i) {
+    XmlMessage xml = messageLog.at(i).message;
+    if(xml.data(XN_MID) == mid)
+      return i;
+  }
+  return -1;
+}
+
+bool ChatMessageModel::applyAction(const QString& action, const QString& mid, const QString& fromUserId,
+                                   const QString& value) {
+  const int row = rowForMid(mid);
+  if(row < 0)
+    return false;
+  SingleMessage& msg = messageLog[row];
+  if(msg.type != MT_Message && msg.type != MT_GroupMessage && msg.type != MT_PublicMessage)
+    return false;
+  XmlMessage xml = msg.message;
+  const bool deleted = xml.data(XN_DELETED) == QLatin1String("1");
+  const bool byAuthor = !fromUserId.isEmpty() && msg.userId == fromUserId;
+  auto setField = [&xml](const char* name, const QString& v) {
+    xml.removeData(name);
+    xml.addData(name, v);
+  };
+  if(action == QLatin1String("react") || action == QLatin1String("vote")) {
+    const bool vote = action == QLatin1String("vote");
+    if(deleted || !ChatActions::validReactionKey(value) || ChatActions::isPollKey(value) != vote)
+      return false;
+    if(vote) {
+      const int options = xml.data(XN_POLL).toInt();
+      if(options < 2 || options > ChatActions::kMaxPollOptions || value.mid(1).toInt() >= options)
+        return false;
+    }
+    const QString before = xml.data(XN_REACTIONS);
+    const QString after = ChatActions::toggleReaction(before, value, fromUserId);
+    if(after == before)
+      return false;
+    setField(XN_REACTIONS, after);
+  } else if(action == QLatin1String("pin")) {
+    if(deleted || (value != QLatin1String("1") && value != QLatin1String("0")))
+      return false;
+    if((xml.data(XN_PINNED) == QLatin1String("1")) == (value == QLatin1String("1")))
+      return false;
+    xml.removeData(XN_PINNED);
+    if(value == QLatin1String("1"))
+      xml.addData(XN_PINNED, QStringLiteral("1"));
+  } else if(action == QLatin1String("edit")) {
+    if(xml.dataExists(XN_POLL))
+      return false; // polls cannot be edited (the options are counted)
+    if(!byAuthor || deleted || value.isEmpty() || value.size() > ChatActions::kMaxEditChars)
+      return false;
+    const char* bodyName = xml.dataExists(XN_GROUPMESSAGE) ? XN_GROUPMESSAGE : XN_MESSAGE;
+    setField(bodyName, value);
+    setField(XN_EDITED, QStringLiteral("1"));
+  } else if(action == QLatin1String("delete")) {
+    if(!byAuthor || deleted)
+      return false;
+    const char* bodyName = xml.dataExists(XN_GROUPMESSAGE) ? XN_GROUPMESSAGE : XN_MESSAGE;
+    setField(bodyName, QStringLiteral(" "));
+    setField(XN_DELETED, QStringLiteral("1"));
+    xml.removeData(XN_REACTIONS);
+    xml.removeData(XN_EDITED);
+    xml.removeData(XN_PINNED);
+  } else {
+    return false;
+  }
+  msg.message = xml;
+  msg.textSigOk = false;
+  const QModelIndex idx = index(row, 0);
+  emit dataChanged(idx, idx);
+  return true;
+}
+
+bool ChatMessageModel::lastPinned(QString* mid, QString* text, QString* userName) const {
+  for(int row = messageLog.count() - 1; row >= 0; --row) {
+    XmlMessage xml = messageLog.at(row).message;
+    if(xml.data(XN_PINNED) == QLatin1String("1") && xml.data(XN_DELETED) != QLatin1String("1")) {
+      if(mid)
+        *mid = xml.data(XN_MID);
+      if(text)
+        *text = messageText(messageLog.at(row));
+      if(userName)
+        *userName = messageLog.at(row).userName;
+      return true;
+    }
+  }
+  return false;
 }
 
 int ChatMessageModel::rowCount(const QModelIndex& parent) const {
@@ -161,6 +253,33 @@ QVariant ChatMessageModel::data(const QModelIndex& index, int role) const {
     }
     return p;
   }
+  case MidRole:
+    return xml.data(XN_MID);
+  case ReplyRole: {
+    const QString text = xml.data(XN_REPLYTEXT);
+    if(text.isEmpty())
+      return QVariant();
+    return xml.data(XN_REPLYNAME) + QLatin1Char('\n') + text;
+  }
+  case ReactionsRawRole:
+    return xml.data(XN_REACTIONS);
+  case ReactionsRole: {
+    QStringList parts;
+    const auto counts = ChatActions::reactionCounts(xml.data(XN_REACTIONS));
+    for(const auto& c : counts)
+      parts << ChatActions::glyph(c.first) + QLatin1Char(' ') + QString::number(c.second);
+    if(parts.isEmpty())
+      return QVariant();
+    return parts.join(QStringLiteral("   "));
+  }
+  case PinnedRole:
+    return xml.data(XN_PINNED) == QLatin1String("1");
+  case PollRole:
+    return xml.data(XN_POLL).toInt();
+  case EditedRole:
+    return xml.data(XN_EDITED) == QLatin1String("1");
+  case DeletedRole:
+    return xml.data(XN_DELETED) == QLatin1String("1");
   case DateLabelRole:
     return dateLabelForRow(index.row());
   default:
@@ -560,6 +679,8 @@ QString ChatMessageModel::messageText(const SingleMessage& msg) const {
   case MT_Message:
   case MT_PublicMessage:
   case MT_GroupMessage:
+    if(xml.data(XN_DELETED) == QLatin1String("1"))
+      return tr("This message was deleted");
     return bodyText(xml);
   case MT_Broadcast:
     return messageHeader(msg) + QStringLiteral("\n") + bodyText(xml);

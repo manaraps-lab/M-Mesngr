@@ -12,6 +12,7 @@
 #include <QHideEvent>
 #include <QKeyEvent>
 #include <QMenu>
+#include "gui/chat/chatactions.h"
 #include <QMouseEvent>
 #include <QRegularExpression>
 #include <QResizeEvent>
@@ -420,6 +421,27 @@ void ChatMessageView::syncModelIdentity() {
   chatModel->participantAvatars = participantAvatars;
 }
 
+bool ChatMessageView::applyAction(const QString& action, const QString& mid, const QString& fromUserId,
+                                  const QString& value) {
+  return chatModel->applyAction(action, mid, fromUserId, value);
+}
+
+bool ChatMessageView::lastPinned(QString* mid, QString* text, QString* userName) const {
+  return chatModel->lastPinned(mid, text, userName);
+}
+
+bool ChatMessageView::messageInfo(const QString& mid, QString* text, QString* userName) const {
+  const int row = chatModel->rowForMid(mid);
+  if(row < 0)
+    return false;
+  const QModelIndex idx = chatModel->index(row, 0);
+  if(text)
+    *text = idx.data(ChatMessageModel::TextRole).toString();
+  if(userName)
+    *userName = idx.data(ChatMessageModel::UserNameRole).toString();
+  return true;
+}
+
 void ChatMessageView::createContextMenu() {
   contextMenu = new QMenu(this);
   copyAction = ActionHelper::createAction(contextMenu, tr("&Copy"), this,
@@ -431,7 +453,14 @@ void ChatMessageView::createContextMenu() {
                                                QIcon(), QKeySequence::SelectAll);
   connect(this, &QWidget::customContextMenuRequested, this, &ChatMessageView::showContextMenu);
   //  Stale row must not leak into later Ctrl+A (same slot, no menu open).
-  connect(contextMenu, &QMenu::aboutToHide, this, [this] { contextRow = -1; });
+  connect(contextMenu, &QMenu::aboutToHide, this, [this] {
+    contextRow = -1;
+    for(QAction* a : actionItems) {
+      contextMenu->removeAction(a);
+      a->deleteLater();
+    }
+    actionItems.clear();
+  });
   setContextMenuPolicy(Qt::CustomContextMenu);
 }
 
@@ -444,6 +473,56 @@ void ChatMessageView::showContextMenu(const QPoint& pos) {
   }
   copyAction->setEnabled(bubbleDelegate->hasTextSelection());
   selectAllAction->setEnabled(chatModel->rowCount() > 0);
+  if(menuRow.isValid()) {
+    const QString mid = menuRow.data(ChatMessageModel::MidRole).toString();
+    const int type = menuRow.data(ChatMessageModel::TypeRole).toInt();
+    const bool textRow = type == MT_Message || type == MT_GroupMessage;
+    const bool deleted = menuRow.data(ChatMessageModel::DeletedRole).toBool();
+    if(textRow && ChatActions::validMid(mid) && !deleted) {
+      QAction* first = contextMenu->actions().isEmpty() ? nullptr : contextMenu->actions().first();
+      auto add = [&](QAction* a) {
+        contextMenu->insertAction(first, a);
+        actionItems.append(a);
+      };
+      QAction* reply = new QAction(tr("&Reply"), contextMenu);
+      connect(reply, &QAction::triggered, this, [this, mid] { emit replyRequested(mid); });
+      add(reply);
+      const QString mine = menuRow.data(ChatMessageModel::ReactionsRawRole).toString();
+      const int pollOptions = menuRow.data(ChatMessageModel::PollRole).toInt();
+      for(int i = 0; i < pollOptions && i < ChatActions::kMaxPollOptions; i++) {
+        const QString key = ChatActions::pollKeys().at(i);
+        QAction* v = new QAction(tr("Vote %1").arg(i + 1), contextMenu);
+        v->setCheckable(true);
+        v->setChecked(ChatActions::userReacted(mine, key, localId));
+        connect(v, &QAction::triggered, this, [this, mid, key] { emit voteRequested(mid, key); });
+        add(v);
+      }
+      {
+        const bool pinned = menuRow.data(ChatMessageModel::PinnedRole).toBool();
+        QAction* pin = new QAction(pinned ? tr("&Unpin") : tr("&Pin"), contextMenu);
+        connect(pin, &QAction::triggered, this, [this, mid, pinned] { emit pinRequested(mid, !pinned); });
+        add(pin);
+      }
+      for(const QString& key : ChatActions::reactionKeys()) {
+        QAction* r = new QAction(tr("React %1").arg(ChatActions::glyph(key)), contextMenu);
+        r->setCheckable(true);
+        r->setChecked(ChatActions::userReacted(mine, key, localId));
+        connect(r, &QAction::triggered, this, [this, mid, key] { emit reactionRequested(mid, key); });
+        add(r);
+      }
+      if(menuRow.data(ChatMessageModel::OwnRole).toBool()) {
+        QAction* edit = new QAction(tr("&Edit"), contextMenu);
+        connect(edit, &QAction::triggered, this, [this, mid] { emit editRequested(mid); });
+        add(edit);
+        QAction* del = new QAction(tr("&Delete"), contextMenu);
+        connect(del, &QAction::triggered, this, [this, mid] { emit deleteRequested(mid); });
+        add(del);
+      }
+      QAction* sep = new QAction(contextMenu);
+      sep->setSeparator(true);
+      add(sep);
+    }
+  }
   contextMenu->exec(mapToGlobal(pos));
 }
 
@@ -924,6 +1003,7 @@ void ChatMessageView::openExternal(const QString& href) {
 void ChatMessageView::onRowsInserted(const QModelIndex& parent, int first, int last) {
   Q_UNUSED(parent);
   Q_UNUSED(last);
+  bubbleDelegate->invalidateSizesFrom(first);
   //  Deliberately broad: an insert at/above the selection shifts content
   //  down, so the old index would mistarget another bubble; without a
   //  follow-shift API, dropping the highlight is the safe choice.
@@ -940,6 +1020,7 @@ void ChatMessageView::onRowsInserted(const QModelIndex& parent, int first, int l
 
 void ChatMessageView::onRowsRemoved(const QModelIndex& parent, int first, int last) {
   Q_UNUSED(parent);
+  bubbleDelegate->invalidateSizesFrom(first);
   //  Only a hit selection dies; removals above would shift rows, but no
   //  such producer exists (the typing row is always trailing, the rest
   //  goes through modelReset).
@@ -952,6 +1033,7 @@ void ChatMessageView::onRowsRemoved(const QModelIndex& parent, int first, int la
 
 void ChatMessageView::onDataChanged(const QModelIndex& topLeft, const QModelIndex& bottomRight,
                                     const QList<int>& roles) {
+  bubbleDelegate->invalidateSizeRows(topLeft.row(), bottomRight.row());
   if(!bubbleDelegate->hasTextSelection())
     return;
   const int row = bubbleDelegate->selectionRow();

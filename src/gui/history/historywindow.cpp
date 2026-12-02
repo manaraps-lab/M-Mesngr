@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
+#include "core/arabictext.h"
 #include "historywindow.h"
 #include "historytreewidget.h"
 #include <QGuiApplication>
@@ -211,12 +212,12 @@ void lmcHistoryWindow::applyFilter(void) {
   QTreeWidgetItem* firstVisible = nullptr;
   for(int i = 0; i < ui.tvMsgList->topLevelItemCount(); i++) {
     QTreeWidgetItem* it = ui.tvMsgList->topLevelItem(i);
-    bool match = q.isEmpty() || it->data(0, Qt::UserRole + 50).toString().contains(q, Qt::CaseInsensitive);
+    bool match = q.isEmpty() || ArabicText::contains(it->data(0, Qt::UserRole + 50).toString(), q);
     if(!match && q.length() >= 2) {
       const qint64 sid = it->data(0, DataRole).toLongLong();
       const QList<StoredMessage> rows = HistoryStore::instance()->messagesForSession(sid);
       for(const StoredMessage& r : rows) {
-        if(r.body.contains(q, Qt::CaseInsensitive)) {
+        if(ArabicText::contains(r.body, q)) {
           match = true;
           break;
         }

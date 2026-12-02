@@ -84,6 +84,9 @@ set_tests_properties(diagnostics PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscre
 lmc_add_unit_test(chatmodel unit/tst_chatmodel.cpp ../src/resource.qrc)
 set_tests_properties(chatmodel PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+lmc_add_unit_test(chatactionmodel unit/tst_chatactionmodel.cpp ../src/resource.qrc)
+set_tests_properties(chatactionmodel PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # ChatMessageView keyboard nav (Tab/Return over file anchors), offscreen.
 lmc_add_unit_test(chatnav unit/tst_chatnav.cpp ../src/resource.qrc)
 set_tests_properties(chatnav PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -136,6 +139,22 @@ set_tests_properties(chatdnd PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 lmc_add_unit_test(pathsafety unit/tst_pathsafety.cpp)
 lmc_add_unit_test(filedigest unit/tst_filedigest.cpp)
 lmc_add_unit_test(filecipher unit/tst_filecipher.cpp)
+lmc_add_unit_test(messagecodec unit/tst_messagecodec.cpp)
+lmc_add_unit_test(wirecompact unit/tst_wirecompact.cpp)
+lmc_add_unit_test(arabictext unit/tst_arabictext.cpp)
+lmc_add_unit_test(linkinfo unit/tst_linkinfo.cpp)
+lmc_add_unit_test(mainshot unit/tst_mainshot.cpp ../src/resource.qrc)
+set_tests_properties(mainshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+lmc_add_unit_test(navrail unit/tst_navrail.cpp ../src/resource.qrc)
+set_tests_properties(navrail PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+lmc_add_unit_test(chatbench unit/tst_chatbench.cpp ../src/resource.qrc)
+set_tests_properties(chatbench PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+lmc_add_unit_test(screenshot unit/tst_screenshot.cpp ../src/resource.qrc)
+set_tests_properties(screenshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+lmc_add_unit_test(pollpin unit/tst_pollpin.cpp ../src/resource.qrc)
+set_tests_properties(pollpin PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+lmc_add_unit_test(contactrow unit/tst_contactrow.cpp)
+lmc_add_unit_test(chatactions unit/tst_chatactions.cpp)
 
 # MANARA: loopback tests of the file transfer engine (integrity, corruption,
 # truncation, legacy peers) and of MsgStream framing. No GUI needed.

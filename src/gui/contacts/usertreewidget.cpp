@@ -286,6 +286,62 @@ void lmcUserTreeWidgetDelegate::paint(QPainter* painter, const QStyleOptionViewI
       painter->restore();
     }
 
+    //	Link cluster: network-type chip and four quality bars (only for online contacts
+    //	with something measured / advertised).
+    {
+      const int netType = pItem->data(0, NetTypeRole).toInt();
+      const int quality = pItem->data(0, QualityRole).toInt();
+      if(!offline && (netType > 0 || quality > 0)) {
+        QFont chipFont = painter->font();
+        chipFont.setBold(true);
+        chipFont.setPointSizeF(qMax(6.5, chipFont.pointSizeF() - 2.0));
+        const QString chipText = netType == 2 ? QCoreApplication::translate("lmcUserTreeWidgetDelegate", "Wi-Fi")
+                                 : netType == 1 ? QCoreApplication::translate("lmcUserTreeWidgetDelegate", "Wired")
+                                                : QString();
+        const QFontMetrics cfm(chipFont);
+        const int chipW = chipText.isEmpty() ? 0 : cfm.horizontalAdvance(chipText) + 12;
+        const int barsW = quality > 0 ? 4 * 4 + 3 * 2 : 0;
+        const int gap = (chipW && barsW) ? 6 : 0;
+        const int totalW = chipW + gap + barsW;
+        QRect cluster(0, 0, totalW, 18);
+        cluster.moveCenter(card.center());
+        if(option.direction == Qt::RightToLeft) {
+          cluster.moveLeft(textRect.left());
+          textRect.setLeft(cluster.right() + 8);
+        } else {
+          cluster.moveRight(textRect.right());
+          textRect.setRight(cluster.left() - 8);
+        }
+        int cx = cluster.left();
+        painter->save();
+        painter->setOpacity(1.0);
+        if(chipW) {
+          QRect chip(cx, cluster.top(), chipW, 18);
+          painter->setPen(Qt::NoPen);
+          painter->setBrush(onBlue ? QColor(255, 255, 255, 46) : (dark ? QColor(0x1B, 0x2C, 0x66) : QColor(0xE3, 0xEC, 0xFD)));
+          painter->drawRoundedRect(chip, 9, 9);
+          painter->setFont(chipFont);
+          painter->setPen(onBlue ? QColor(Qt::white) : (dark ? QColor(0xC9, 0xD8, 0xFF) : QColor(0x17, 0x56, 0xBF)));
+          painter->drawText(chip, Qt::AlignCenter, chipText);
+          cx += chipW + gap;
+        }
+        if(barsW) {
+          const QColor on = quality >= 3 ? QColor(0x16, 0xA3, 0x4A) : (quality == 2 ? QColor(0xF5, 0x9E, 0x0B) : QColor(0xDC, 0x26, 0x26));
+          const QColor off = onBlue ? QColor(255, 255, 255, 70) : (dark ? QColor(0x3A, 0x48, 0x7A) : QColor(0xCB, 0xD3, 0xE3));
+          painter->setPen(Qt::NoPen);
+          for(int i = 0; i < 4; i++) {
+            const int h = 5 + i * 3;
+            QRect bar(cx + i * 6, cluster.bottom() - h + 1, 4, h);
+            if(option.direction == Qt::RightToLeft)
+              bar.moveLeft(cx + (3 - i) * 6);
+            painter->setBrush(i < quality ? on : off);
+            painter->drawRoundedRect(bar, 1, 1);
+          }
+        }
+        painter->restore();
+      }
+    }
+
     QFont nameFont = painter->font();
     nameFont.setBold(true);
     painter->setFont(nameFont);

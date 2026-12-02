@@ -35,6 +35,11 @@ public:
   //  Settings preview only: resync layout after a theme switch, pin to top.
   void relayoutPreview();
   void syncBackground();
+  //  Applies a received/local action to the log (see ChatMessageModel::applyAction).
+  bool applyAction(const QString& action, const QString& mid, const QString& fromUserId, const QString& value);
+  //  Text and author name of a logged message, for reply quotes and editing.
+  bool messageInfo(const QString& mid, QString* text, QString* userName) const;
+  bool lastPinned(QString* mid, QString* text, QString* userName) const;
   void appendMessageLog(MessageType type, QString* lpszUserId, QString* lpszUserName,
                         XmlMessage* pMessage, bool bReload = false);
   void updateFileMessage(FileMode mode, FileOp op, QString fileId);
@@ -78,6 +83,13 @@ public:
 signals:
   void messageSent(MessageType type, QString* lpszUserId, XmlMessage* pMessage);
   void plainTextChanged();
+  //  Message-level actions chosen from the context menu (mid = message id).
+  void replyRequested(const QString& mid);
+  void reactionRequested(const QString& mid, const QString& key);
+  void editRequested(const QString& mid);
+  void deleteRequested(const QString& mid);
+  void pinRequested(const QString& mid, bool pin);
+  void voteRequested(const QString& mid, const QString& key);
 
 protected:
   void mousePressEvent(QMouseEvent* event) override;
@@ -142,6 +154,7 @@ private:
   QElapsedTimer wordSelectTimer;
   int wordSelectRow = -1;
   int contextRow = -1;
+  QList<QAction*> actionItems;  // per-open entries (reply / react / edit / delete)
   //  Viewport moves only through explicit paths (keyboard navigation,
   //  auto-follow, anchor focus). EnsureVisible fired on our behalf — presses,
   //  menus, focus transitions, layout replays, deferred Qt timers — must not

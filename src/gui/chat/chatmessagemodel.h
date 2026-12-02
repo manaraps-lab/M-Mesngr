@@ -50,7 +50,15 @@ public:
     FilePercentRole,
     FilePathRole,
     FileSpeedRole,
-    FilePausedRole
+    FilePausedRole,
+    MidRole,        // message id (empty for old messages)
+    ReplyRole,      // "name\ntext" of the quoted message, or empty
+    ReactionsRole,  // display string such as "✓ 2  ♥ 1", or empty
+    ReactionsRawRole,
+    EditedRole,
+    DeletedRole,
+    PinnedRole,
+    PollRole        // number of poll options, 0 when not a poll
   };
 
   explicit ChatMessageModel(QObject* parent = nullptr);
@@ -71,6 +79,14 @@ public:
   void updateAvatar(QString* lpszUserId, QString* lpszFilePath);
   void abortPendingFileOperations();
   void clearLog();
+
+  //  Reaction / edit / delete aimed at an earlier message (by mid). Edit and delete are honoured
+  //  only when fromUserId is the author of that message. Returns true when the log changed.
+  bool applyAction(const QString& action, const QString& mid, const QString& fromUserId,
+                   const QString& value);
+  int rowForMid(const QString& mid) const;
+  //  Latest pinned (not deleted) message; false when none.
+  bool lastPinned(QString* mid, QString* text, QString* userName) const;
 
   //  File interactivity: updates FO_* and hands the XmlMessage out
   //  (view/window decides on emit messageSent).

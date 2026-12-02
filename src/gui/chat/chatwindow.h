@@ -82,6 +82,15 @@ private slots:
   void btnSend_clicked(void);
   void emojiAction_triggered(void);
   void log_sendMessage(MessageType type, QString* lpszUserId, XmlMessage* pMessage);
+  void onReplyRequested(const QString& mid);
+  void onReactionRequested(const QString& mid, const QString& key);
+  void onEditRequested(const QString& mid);
+  void onDeleteRequested(const QString& mid);
+  void onPinRequested(const QString& mid, bool pin);
+  void onVoteRequested(const QString& mid, const QString& key);
+  void btnPoll_clicked(void);
+  void btnScreenshot_clicked(void);
+  void clearComposerMode();
   void checkChatState(void);
 
 private:
@@ -120,6 +129,18 @@ private:
   Ui::ChatWindow ui;
   lmcSettings* pSettings;
   ChatMessageView* pMessageLog;
+  //  Composer mode: replying to / editing an earlier message (mid empty = normal message).
+  QString replyMid, replyName, replyText, editMid;
+  class QFrame* modeBar = nullptr;
+  class QLabel* modeLabel = nullptr;
+  class QFrame* pinBar = nullptr;
+  class QLabel* pinLabel = nullptr;
+  QString pinnedMid;
+  void refreshPinBar();
+  QAction* pPollAction = nullptr;
+  QAction* pScreenAction = nullptr;
+  void setComposerMode(const QString& label);
+  void sendAction(const QString& action, const QString& mid, const QString& value);
   QAction* pFontAction;
   QAction* pFontColorAction;
   lmcToolButton* pbtnEmoji;

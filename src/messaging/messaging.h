@@ -150,6 +150,7 @@ public:
 signals:
   void messageReceived(MessageType type, QString* lpszUserId, XmlMessage* pMessage);
   void connectionStateChanged(void);
+  void peerLinkChanged(QString userId);
 
 private slots:
   void receiveBroadcast(DatagramHeader* pHeader, QString* lpszData);

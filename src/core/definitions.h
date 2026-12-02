@@ -94,6 +94,7 @@ enum MessageType {
   MT_ChatState,
   MT_Note,
   MT_Folder,
+  MT_Action,  // reaction / edit / delete of an earlier chat message
   //	These are used only for local communication between layers
   MT_Group,
   MT_Version,
@@ -127,6 +128,7 @@ const QString MessageTypeNames[] = {
   "chatstate",
   "note",
   "folder",
+  "action",
   //	These are used only for local communication between layers
   "group",
   "version",
@@ -290,6 +292,7 @@ enum UserCap {
   UC_File = 0x00000001,
   UC_GroupMessage = 0x00000002,
   UC_Folder = 0x00000004,
+  UC_Compact = 0x00000008,  // understands the compact wire form (messagecodec.h)
   UC_Max = 0xFFFFFFFF
 };
 
