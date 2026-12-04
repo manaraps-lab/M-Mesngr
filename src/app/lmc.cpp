@@ -770,9 +770,23 @@ void lmcCore::processMessage(MessageType type, QString* lpszUserId, XmlMessage* 
   case MT_Broadcast:
     routeMessage(type, lpszUserId, pMessage);
     break;
-  case MT_Action:
-    routeMessage(type, lpszUserId, pMessage);
+  case MT_Action: {
+    //  An action that names a group thread goes to that room; everything else to the one-to-one window.
+    const QString actionThread = pMessage ? pMessage->data(XN_THREAD) : QString();
+    bool toRoom = false;
+    if(!actionThread.isEmpty() && lpszUserId) {
+      for(int index = 0; index < chatRoomWindows.count(); index++) {
+        if(chatRoomWindows[index]->threadId == actionThread && chatRoomWindows[index]->peerIds.contains(*lpszUserId)) {
+          chatRoomWindows[index]->receiveMessage(type, lpszUserId, pMessage);
+          toRoom = true;
+          break;
+        }
+      }
+    }
+    if(!toRoom)
+      routeMessage(type, lpszUserId, pMessage);
     break;
+  }
   case MT_Failed:
     routeMessage(type, lpszUserId, pMessage);
     break;

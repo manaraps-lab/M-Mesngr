@@ -22,6 +22,7 @@ class EmojiHighlighter;
 class QMenu;
 class QAction;
 class QTreeWidgetItem;
+class QFrame;
 class QPoint;
 class QFont;
 class QEvent;
@@ -75,8 +76,26 @@ private slots:
   void log_sendMessage(MessageType type, QString* lpszUserId, XmlMessage* pMessage);
   void tvUserList_itemActivated(QTreeWidgetItem* pItem, int column);
   void tvUserList_itemContextMenu(QTreeWidgetItem* pItem, QPoint& pos);
+  //  Message actions (group rooms only; public chat messages carry no ids)
+  void onReplyRequested(const QString& mid);
+  void onReactionRequested(const QString& mid, const QString& key);
+  void onEditRequested(const QString& mid);
+  void onDeleteRequested(const QString& mid);
+  void onPinRequested(const QString& mid, bool pin);
+  void onVoteRequested(const QString& mid, const QString& key);
 
 private:
+  void sendAction(const QString& action, const QString& mid, const QString& value);
+  void refreshPinBar();
+  void setComposerMode(const QString& label);
+  void clearComposerMode();
+  QFrame* pinBar = nullptr;
+  QLabel* pinLabel = nullptr;
+  QString pinnedMid;
+  QFrame* modeBar = nullptr;
+  QLabel* modeLabel = nullptr;
+  QString replyMid, replyName, replyText, editMid;
+
   QWidget* embeddedHeader = nullptr;
   QLabel* embeddedTitle = nullptr;
   bool embeddedMode = false;

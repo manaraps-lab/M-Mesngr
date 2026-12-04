@@ -179,3 +179,7 @@ target_link_libraries(tst_transfer PRIVATE Qt6::Network)
 # stays small because it does not depend on tests, not because of this target.
 get_property(_lmc_unit_test_targets GLOBAL PROPERTY LMC_UNIT_TEST_TARGETS)
 add_custom_target(lmc_unit_tests DEPENDS ${_lmc_unit_test_targets})
+
+# MANARA: message actions in group rooms (ids, per-member fan-out with thread, incoming actions).
+lmc_add_unit_test(roomactions unit/tst_roomactions.cpp ../src/resource.qrc)
+set_tests_properties(roomactions PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

@@ -3,6 +3,9 @@
 // Copyright (c) 2026 LAN Messenger.
 #include "chatroomwindow.h"
 #include <QLabel>
+#include <QFrame>
+#include <QPushButton>
+#include <QMessageBox>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QToolBar>
@@ -39,6 +42,7 @@
 #include "gui/chat/emojipickeraction.h"
 #include "gui/chat/emojihighlighter.h"
 #include "gui/chat/chathelper.h"
+#include "gui/chat/chatactions.h"
 #include "gui/widgets/actionhelper.h"
 #include "gui/widgets/infobar.h"
 #include "core/soundplayer.h"
@@ -57,6 +61,54 @@ lmcChatRoomWindow::lmcChatRoomWindow(QWidget* parent)
   pMessageLog = new ChatMessageView(ui.wgtLog);
   ui.logLayout->addWidget(pMessageLog);
   connect(pMessageLog, &ChatMessageView::messageSent, this, &lmcChatRoomWindow::log_sendMessage);
+  connect(pMessageLog, &ChatMessageView::replyRequested, this, &lmcChatRoomWindow::onReplyRequested);
+  connect(pMessageLog, &ChatMessageView::reactionRequested, this, &lmcChatRoomWindow::onReactionRequested);
+  connect(pMessageLog, &ChatMessageView::editRequested, this, &lmcChatRoomWindow::onEditRequested);
+  connect(pMessageLog, &ChatMessageView::deleteRequested, this, &lmcChatRoomWindow::onDeleteRequested);
+  connect(pMessageLog, &ChatMessageView::pinRequested, this, &lmcChatRoomWindow::onPinRequested);
+  connect(pMessageLog, &ChatMessageView::voteRequested, this, &lmcChatRoomWindow::onVoteRequested);
+
+  //  Pinned announcement above the log (hidden while nothing is pinned).
+  pinBar = new QFrame(this);
+  pinBar->setObjectName("pinnedBar");
+  pinBar->setVisible(false);
+  {
+    QHBoxLayout* pinRow = new QHBoxLayout(pinBar);
+    pinRow->setContentsMargins(10, 4, 6, 4);
+    pinLabel = new QLabel(pinBar);
+    pinLabel->setObjectName("pinnedLabel");
+    pinLabel->setTextFormat(Qt::PlainText);
+    QPushButton* unpin = new QPushButton(QStringLiteral("\u2715"), pinBar);
+    unpin->setFlat(true);
+    unpin->setFixedSize(26, 26);
+    unpin->setAccessibleName(tr("Unpin"));
+    pinRow->addWidget(pinLabel, 1);
+    pinRow->addWidget(unpin);
+    connect(unpin, &QPushButton::clicked, this, [this]() {
+      if(!pinnedMid.isEmpty())
+        sendAction(QStringLiteral("pin"), pinnedMid, QStringLiteral("0"));
+    });
+  }
+  ui.logLayout->insertWidget(0, pinBar);
+
+  //  Bar above the composer: "Replying to ..." / "Editing message" with a cancel button.
+  modeBar = new QFrame(this);
+  modeBar->setObjectName("composerModeBar");
+  modeBar->setVisible(false);
+  {
+    QHBoxLayout* modeRow = new QHBoxLayout(modeBar);
+    modeRow->setContentsMargins(10, 4, 6, 4);
+    modeLabel = new QLabel(modeBar);
+    modeLabel->setObjectName("composerModeLabel");
+    QPushButton* modeCancel = new QPushButton(QStringLiteral("\u2715"), modeBar);
+    modeCancel->setFlat(true);
+    modeCancel->setFixedSize(26, 26);
+    modeCancel->setAccessibleName(tr("Cancel"));
+    modeRow->addWidget(modeLabel, 1);
+    modeRow->addWidget(modeCancel);
+    connect(modeCancel, &QPushButton::clicked, this, &lmcChatRoomWindow::clearComposerMode);
+  }
+  ui.vLayoutMsgBox->insertWidget(0, modeBar);
 
   pMessageLog->installEventFilter(this);
   ui.tvUserList->installEventFilter(this);
@@ -383,9 +435,109 @@ void lmcChatRoomWindow::receiveMessage(MessageType type, QString* lpszUserId, Xm
   case MT_Failed:
     appendMessageLog(type, lpszUserId, &senderName, pMessage);
     break;
+  case MT_Action:
+    pMessageLog->applyAction(pMessage->data(XN_ACTION), pMessage->data(XN_TARGET), senderId,
+                             pMessage->data(XN_VALUE));
+    refreshPinBar();
+    break;
   default:
     break;
   }
+}
+
+//  Same behaviour as the one-to-one window: apply locally first (author check, toggle), then tell every member.
+void lmcChatRoomWindow::sendAction(const QString& action, const QString& mid, const QString& value) {
+  if(!groupMode)
+    return;
+  if(!pMessageLog->applyAction(action, mid, localId, value))
+    return;
+  refreshPinBar();
+  if(!bConnected)
+    return;
+  QHash<QString, QString>::const_iterator index = peerIds.constBegin();
+  while(index != peerIds.constEnd()) {
+    XmlMessage xml;
+    xml.addHeader(XN_TIME, QString::number(QDateTime::currentDateTime().toMSecsSinceEpoch()));
+    xml.addData(XN_ACTION, action);
+    xml.addData(XN_TARGET, mid);
+    xml.addData(XN_VALUE, value);
+    xml.addData(XN_THREAD, threadId);
+    QString userId = index.value();
+    ++index;
+    if(userId == localId)
+      continue;   // the local copy was applied above: never loop an action back to ourselves
+    emit messageSent(MT_Action, &userId, &xml);
+  }
+}
+
+void lmcChatRoomWindow::refreshPinBar() {
+  QString mid, text, name;
+  if(pMessageLog->lastPinned(&mid, &text, &name)) {
+    pinnedMid = mid;
+    pinLabel->setText(tr("Pinned - %1: %2").arg(name, ChatActions::snippet(text, 160)));
+    pinBar->setVisible(true);
+  } else {
+    pinnedMid.clear();
+    pinBar->setVisible(false);
+  }
+}
+
+void lmcChatRoomWindow::setComposerMode(const QString& label) {
+  modeLabel->setText(label);
+  modeBar->setVisible(true);
+  ui.txtMessage->setFocus();
+}
+
+void lmcChatRoomWindow::clearComposerMode() {
+  replyMid.clear();
+  replyName.clear();
+  replyText.clear();
+  if(!editMid.isEmpty())
+    ui.txtMessage->clear();
+  editMid.clear();
+  modeBar->setVisible(false);
+}
+
+void lmcChatRoomWindow::onReplyRequested(const QString& mid) {
+  QString text, name;
+  if(!groupMode || !pMessageLog->messageInfo(mid, &text, &name))
+    return;
+  clearComposerMode();
+  replyMid = mid;
+  replyName = name;
+  replyText = ChatActions::snippet(text);
+  setComposerMode(tr("Replying to %1: %2").arg(name, replyText));
+}
+
+void lmcChatRoomWindow::onEditRequested(const QString& mid) {
+  QString text, name;
+  if(!groupMode || !pMessageLog->messageInfo(mid, &text, &name))
+    return;
+  clearComposerMode();
+  editMid = mid;
+  ui.txtMessage->setPlainText(text);
+  setComposerMode(tr("Editing message"));
+}
+
+void lmcChatRoomWindow::onReactionRequested(const QString& mid, const QString& key) {
+  sendAction(QStringLiteral("react"), mid, key);
+}
+
+void lmcChatRoomWindow::onDeleteRequested(const QString& mid) {
+  if(!groupMode)
+    return;
+  if(QMessageBox::question(this, tr("Delete message"), tr("Delete this message for everyone in the chat?")) !=
+     QMessageBox::Yes)
+    return;
+  sendAction(QStringLiteral("delete"), mid, QString());
+}
+
+void lmcChatRoomWindow::onPinRequested(const QString& mid, bool pin) {
+  sendAction(QStringLiteral("pin"), mid, pin ? QStringLiteral("1") : QStringLiteral("0"));
+}
+
+void lmcChatRoomWindow::onVoteRequested(const QString& mid, const QString& key) {
+  sendAction(QStringLiteral("vote"), mid, key);
 }
 
 void lmcChatRoomWindow::connectionStateChanged(bool connected) {
@@ -743,9 +895,29 @@ void lmcChatRoomWindow::sendMessage(void) {
     QFont font = ui.txtMessage->font();
     font.setPointSize(ui.txtMessage->fontPointSize());
 
+    //  Editing an earlier message sends an edit action instead of a new message.
+    if(groupMode && !editMid.isEmpty()) {
+      const QString mid = editMid;
+      clearComposerMode();
+      if(!szMessage.trimmed().isEmpty())
+        sendAction(QStringLiteral("edit"), mid, szMessage);
+      ui.txtMessage->clear();
+      ui.txtMessage->setFocus();
+      return;
+    }
+
     MessageType type = groupMode ? MT_GroupMessage : MT_PublicMessage;
     XmlMessage xmlMessage;
     xmlMessage.addHeader(XN_TIME, QString::number(QDateTime::currentDateTime().toMSecsSinceEpoch()));
+    if(groupMode) {
+      xmlMessage.addData(XN_MID, ChatActions::newMid());
+      if(!replyMid.isEmpty()) {
+        xmlMessage.addData(XN_REPLYTO, replyMid);
+        xmlMessage.addData(XN_REPLYNAME, replyName);
+        xmlMessage.addData(XN_REPLYTEXT, replyText);
+        clearComposerMode();
+      }
+    }
     if(messageFontSet)
       xmlMessage.addData(XN_FONT, font.toString());
     if(messageColorSet)

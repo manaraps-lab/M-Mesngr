@@ -964,6 +964,34 @@
 <context>
     <name>lmcChatRoomWindow</name>
     <message>
+        <source>Pinned - %1: %2</source>
+        <translation>مثبّتة - %1: %2</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>إلغاء التثبيت</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Replying to %1: %2</source>
+        <translation>رد على %1: %2</translation>
+    </message>
+    <message>
+        <source>Editing message</source>
+        <translation>تعديل الرسالة</translation>
+    </message>
+    <message>
+        <source>Delete message</source>
+        <translation>حذف الرسالة</translation>
+    </message>
+    <message>
+        <source>Delete this message for everyone in the chat?</source>
+        <translation>حذف هذه الرسالة عند جميع المشاركين في المحادثة؟</translation>
+    </message>
+    <message>
         <source>Group Conversation</source>
         <translation>مجموعة محادثة</translation>
     </message>
