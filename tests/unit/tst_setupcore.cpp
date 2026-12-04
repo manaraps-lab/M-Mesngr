@@ -83,6 +83,19 @@ private slots:
     QVERIFY(targetLooksValid(s.path() + "/ok"));
     QVERIFY(freeSpace(s.path() + "/not/yet/there") > 0);
   }
+  void windowsPathRules() {
+    // checked on every OS: this is the rule that failed on Windows ("/" was accepted)
+    QVERIFY(!isWindowsStylePathOk("/"));
+    QVERIFY(!isWindowsStylePathOk("C:"));
+    QVERIFY(!isWindowsStylePathOk("C:/"));
+    QVERIFY(!isWindowsStylePathOk("relative/path"));
+    QVERIFY(!isWindowsStylePathOk("/Program Files/x"));
+    QVERIFY(!isWindowsStylePathOk("//"));
+    QVERIFY(isWindowsStylePathOk("C:/Program Files/MANARA Messenger"));
+    QVERIFY(isWindowsStylePathOk("D:/x"));
+    QVERIFY(isWindowsStylePathOk("//server/share/app"));
+    QVERIFY(!targetLooksValid("/"));
+  }
   void uninstallRemovesFiles() {
     QTemporaryDir s, t;
     put(QDir(s.path()), "lmc.exe", "e");

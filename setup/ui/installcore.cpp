@@ -71,15 +71,35 @@ qint64 freeSpace(const QString& path) {
   return si.isValid() ? si.bytesAvailable() : -1;
 }
 
+//  Pure string rules (same on every OS, so they can be tested anywhere):
+//  a Windows path must start with a drive letter ("C:/...") or a UNC share ("//host/share"), and a
+//  drive root ("C:", "C:/") or a lone "/" is never an acceptable install folder.
+bool isWindowsStylePathOk(const QString& cleanPath) {
+  const QString c = cleanPath;
+  const bool drive = c.size() >= 3 && c.at(0).isLetter() && c.at(1) == QLatin1Char(':') && c.at(2) == QLatin1Char('/');
+  const bool unc = c.startsWith(QLatin1String("//")) && c.size() > 2;
+  if(!drive && !unc)
+    return false;
+  if(drive && c.size() <= 3)
+    return false;   // "C:/"
+  return true;
+}
+
 bool targetLooksValid(const QString& path) {
   const QString p = QDir::cleanPath(path.trimmed());
-  if(p.isEmpty() || !QFileInfo(p).isAbsolute())
+  if(p.isEmpty() || p == QLatin1String("/"))
     return false;
+#ifdef Q_OS_WIN
+  if(!isWindowsStylePathOk(p))
+    return false;
+#else
+  if(!p.startsWith(QLatin1Char('/')))
+    return false;
+#endif
   const QFileInfo fi(p);
   if(fi.exists() && !fi.isDir())
     return false;
-  // refuse a drive / filesystem root ("C:/", "/")
-  return QDir(p).absolutePath() != QDir(p).rootPath();
+  return !QDir(p).isRoot();
 }
 
 Result copyPayload(const Options& options, const Progress& progress, const std::function<bool()>& cancelled) {

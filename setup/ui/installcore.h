@@ -44,6 +44,8 @@ qint64 payloadSize(const QString& sourceDir);
 qint64 freeSpace(const QString& path);
 //  True when the folder looks like a usable install target (absolute, not a drive root).
 bool targetLooksValid(const QString& path);
+//  Pure rule used by targetLooksValid on Windows (exposed for tests).
+bool isWindowsStylePathOk(const QString& cleanPath);
 
 //  Copies the payload. `cancelled` is polled between files. Never leaves a half-written file behind.
 Result copyPayload(const Options& options, const Progress& progress, const std::function<bool()>& cancelled = {});
