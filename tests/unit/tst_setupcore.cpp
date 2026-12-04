@@ -63,8 +63,9 @@ private slots:
     // only whole files exist; no *.tmp leftovers
     QDirIterator it(o.targetDir, QDir::Files);
     while(it.hasNext()) {
-      const QString f = it.next();
-      QVERIFY2(!f.contains("."+QString("tmp")) && !f.contains("~"), qPrintable(f));
+      // judge the file name only: Windows temp paths contain "~" (RUNNER~1 short names)
+      const QString f = QFileInfo(it.next()).fileName();
+      QVERIFY2(!f.endsWith(".tmp") && !f.contains("~") && !f.startsWith("."), qPrintable(f));
     }
   }
   void refusesBadInput() {
