@@ -1,0 +1,21 @@
+# MANARA Setup (preview): a standalone project, built separately from the messenger.
+#   cmake -S setup/ui -B build-setup -G Ninja -DSETUP_VERSION=1.2.3
+cmake_minimum_required(VERSION 3.21)
+project(MANARASetup LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+set(SETUP_VERSION "dev" CACHE STRING "Version shown by the setup")
+
+if(WIN32)
+  set(_manifest ${CMAKE_CURRENT_SOURCE_DIR}/setup.rc)
+endif()
+add_executable(MANARA-Setup WIN32 main.cpp wizard.cpp ringprogress.cpp installcore.cpp setup.qrc ${_manifest})
+target_compile_definitions(MANARA-Setup PRIVATE SETUP_VERSION="${SETUP_VERSION}")
+target_link_libraries(MANARA-Setup PRIVATE Qt6::Widgets)
+if(MSVC)
+  target_compile_options(MANARA-Setup PRIVATE /utf-8)
+  target_link_options(MANARA-Setup PRIVATE /MANIFEST:NO)
+endif()
