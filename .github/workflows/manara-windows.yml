@@ -111,7 +111,18 @@ jobs:
         run: cmake --build build --config Release --target lmc_unit_tests --parallel
 
       - name: Unit tests
-        run: ctest --test-dir build -C Release --output-on-failure
+        shell: pwsh
+        run: |
+          ctest --test-dir build -C Release --output-on-failure
+          $rc = $LASTEXITCODE
+          if ($rc -ne 0) {
+            # Windows swallows QtTest stdout: print the failing lines of the per-test logs here
+            Get-ChildItem build\Testing\Temporary\qtest-*.txt -ErrorAction SilentlyContinue | ForEach-Object {
+              $hits = Select-String -Path $_.FullName -Pattern '^(FAIL!|   Loc:|   Actual|   Expected|Totals:)'
+              if ($hits) { Write-Host "== $($_.Name)"; $hits | ForEach-Object { $_.Line } }
+            }
+          }
+          exit $rc
 
       # Failure-only: the gate run writes qtest-<name>.txt beside LastTest.log
       # (see tests/CMakeLists.txt), grep the failing lines into the console.
@@ -173,4 +184,28 @@ jobs:
           name: MANARA-Messenger-Windows-Installer
           path: setup/MANARA-Messenger-Setup-*-win64.exe
           if-no-files-found: error
+          retention-days: 3
+
+      # PREVIEW installer (Qt wizard). Separate artifact, never replaces the NSIS
+      # installer above; any failure here must not fail the build.
+      - name: Build setup preview
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          cmake -S setup/ui -B build-setup -G Ninja -DCMAKE_BUILD_TYPE=Release "-DSETUP_VERSION=$env:PKG_VERSION"
+          cmake --build build-setup
+          $dst = "$env:RUNNER_TEMP\setup-preview\MANARA-Messenger"
+          New-Item -ItemType Directory -Force $dst | Out-Null
+          Copy-Item -Recurse release\* $dst
+          Copy-Item build-setup\MANARA-Setup.exe $dst
+          New-Item -ItemType Directory -Force setup-preview | Out-Null
+          Compress-Archive -Path "$dst\*" -DestinationPath "setup-preview\MANARA-Setup-Preview-$env:PKG_VERSION.zip"
+
+      - name: Upload setup preview
+        if: always() && hashFiles('setup-preview/*.zip') != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: MANARA-Setup-Preview
+          path: setup-preview/*.zip
           retention-days: 3
