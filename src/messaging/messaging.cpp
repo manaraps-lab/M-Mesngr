@@ -7,6 +7,8 @@
 #include "network/network.h"
 #include "core/settings.h"
 #include "core/linkinfo.h"
+#include "core/crypto.h"
+#include <QDateTime>
 #include "core/stdlocation.h"
 #include "core/lmccategories.h"
 
@@ -57,7 +59,7 @@ void lmcMessaging::init(XmlMessage* pInitParams) {
 
   int nAvatar = pSettings->value(IDS_AVATAR, IDS_AVATAR_VAL).toInt();
   QString userNote = pSettings->value(IDS_NOTE, IDS_NOTE_VAL).toString();
-  uint userCaps = UC_File | UC_GroupMessage | UC_Folder | UC_Compact;
+  uint userCaps = UC_File | UC_GroupMessage | UC_Folder | UC_Compact | UC_Relay;
   localUser = new User(userId, IDA_VERSION, pNetwork->ipAddress, userName, userStatus,
                        QString(), nAvatar, userNote, StdLocation::avatarFile(),
                        QString::number(userCaps));
@@ -389,6 +391,7 @@ bool lmcMessaging::addUser(QString szUserId, QString szVersion, QString szAddres
 
   emit messageReceived(MT_Announce, &szUserId, NULL);
   flushOffline(szUserId);
+  deliverRelay(szUserId);
   return true;
 }
 
@@ -482,6 +485,48 @@ void lmcMessaging::queueOffline(qint64 msgId, const QString& userId, XmlMessage*
     item.message = pMessage->clone();
   q.append(item);
   qCInfo(lmcMsg(), "User %s offline, message %lld queued (%d waiting)", qPrintable(userId), msgId, (int)q.count());
+  handOffToRelay(msgId, userId, pMessage);
+}
+
+//	Seal the message to the offline recipient and give it to one online peer that can carry it.
+void lmcMessaging::handOffToRelay(qint64 msgId, const QString& toUserId, XmlMessage* pMessage) {
+  if(!pMessage || !pNetwork || !pNetwork->crypto())
+    return;
+  lmcCrypto* crypto = pNetwork->crypto();
+  const QByteArray recipientKey = crypto->peerPublicKey(toUserId);
+  if(recipientKey.isEmpty())
+    return; // never had a session with it in this run: nothing to seal to
+  QString carrierId;
+  for(int i = 0; i < userList.count(); i++)
+    if(userList[i].id != toUserId && (userList[i].caps & UC_Relay)) {
+      carrierId = userList[i].id;
+      break;
+    }
+  if(carrierId.isEmpty())
+    return;
+  const QByteArray blob = RelayEnvelope::build(*crypto, recipientKey, localUser->id, localUser->name, toUserId,
+                                               QDateTime::currentMSecsSinceEpoch(), msgId,
+                                               pMessage->toString().toUtf8());
+  if(blob.isEmpty())
+    return;
+  XmlMessage relay;
+  relay.addData(XN_RELAYOP, QStringLiteral("store"));
+  relay.addData(XN_RELAYTO, toUserId);
+  relay.addData(XN_RELAYBLOB, QString::fromLatin1(blob.toBase64()));
+  sendMessage(MT_Relay, &carrierId, &relay);
+  qCInfo(lmcMsg(), "Message %lld for offline %s handed to relay %s", msgId, qPrintable(toUserId), qPrintable(carrierId));
+}
+
+void lmcMessaging::deliverRelay(const QString& toUserId) {
+  const QList<QByteArray> blobs = relayStore.pending(toUserId, QDateTime::currentMSecsSinceEpoch());
+  QString id = toUserId;
+  for(const QByteArray& blob : blobs) {
+    XmlMessage relay;
+    relay.addData(XN_RELAYOP, QStringLiteral("deliver"));
+    relay.addData(XN_RELAYTO, toUserId);
+    relay.addData(XN_RELAYBLOB, QString::fromLatin1(blob.toBase64()));
+    sendMessage(MT_Relay, &id, &relay);
+  }
 }
 
 void lmcMessaging::flushOffline(const QString& userId) {
@@ -517,6 +562,13 @@ void lmcMessaging::removePendingMsg(qint64 msgId) {
           if(before != LinkInfo::qualityLevel(peer->rttMs))
             emit peerLinkChanged(peer->id);
         }
+      }
+      if(pendingList[index].type == MT_Relay) {
+        //	a delivered envelope was acknowledged by its recipient: the holder can drop it
+        XmlMessage sent = pendingList[index].xmlMessage.clone();
+        if(sent.data(XN_RELAYOP) == QLatin1String("deliver"))
+          relayStore.remove(pendingList[index].userId,
+                            RelayStore::hashOf(QByteArray::fromBase64(sent.data(XN_RELAYBLOB).toLatin1())));
       }
       pendingList[index].active = false;
       pendingList.removeAt(index);

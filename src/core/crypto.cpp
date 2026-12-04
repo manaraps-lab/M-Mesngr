@@ -129,6 +129,7 @@ void lmcCrypto::setTrustFile(const QString& path) {
 }
 
 void lmcCrypto::notePeerKey(const QString& userId, const QByteArray& pubKey) {
+  peerKeys.insert(userId, pubKey);
   if(trustFile.isEmpty() || userId.isEmpty())
     return;
   const QString fp = QString::fromLatin1(QCryptographicHash::hash(pubKey, QCryptographicHash::Sha256).toHex());
@@ -342,4 +343,153 @@ QString lmcCrypto::fingerprint(void) const {
   for(int i = 0; i < h.size(); i += 4)
     parts << QString::fromLatin1(h.mid(i, 4));
   return parts.join(QLatin1Char('-'));
+}
+
+
+// ---------------------------------------------------------------------------
+//  Sealed boxes and signatures (store-and-forward relay)
+// ---------------------------------------------------------------------------
+namespace {
+EVP_PKEY* parsePublicPem(const QByteArray& pem) {
+  EVP_PKEY* key = NULL;
+  OSSL_DECODER_CTX* dctx = OSSL_DECODER_CTX_new_for_pkey(
+    &key, "PEM", NULL, "RSA", OSSL_KEYMGMT_SELECT_PUBLIC_KEY, NULL, NULL);
+  BIO* bio = BIO_new_mem_buf(pem.constData(), pem.length());
+  if(dctx == NULL || bio == NULL || OSSL_DECODER_from_bio(dctx, bio) != 1)
+    key = NULL;
+  OSSL_DECODER_CTX_free(dctx);
+  BIO_free_all(bio);
+  return key;
+}
+}  // namespace
+
+//  Layout: 'S','1', u16 wrappedLen (BE), wrapped key, 12 byte iv, 16 byte tag, ciphertext.
+QByteArray lmcCrypto::sealTo(const QByteArray& recipientPublicKeyPem, const QByteArray& plain) {
+  if(plain.isEmpty() || plain.size() > 1024 * 1024)
+    return QByteArray();
+  EVP_PKEY* peer = parsePublicPem(recipientPublicKeyPem);
+  if(peer == NULL)
+    return QByteArray();
+  unsigned char key[32], iv[12];
+  if(RAND_bytes(key, sizeof(key)) != 1 || RAND_bytes(iv, sizeof(iv)) != 1) {
+    EVP_PKEY_free(peer);
+    return QByteArray();
+  }
+  QByteArray wrapped;
+  EVP_PKEY_CTX* wctx = EVP_PKEY_CTX_new(peer, NULL);
+  size_t wlen = 0;
+  bool ok = wctx && EVP_PKEY_encrypt_init(wctx) == 1 &&
+            EVP_PKEY_CTX_set_rsa_padding(wctx, RSA_PKCS1_OAEP_PADDING) == 1 &&
+            EVP_PKEY_CTX_set_rsa_oaep_md(wctx, EVP_sha256()) == 1 &&
+            EVP_PKEY_CTX_set_rsa_mgf1_md(wctx, EVP_sha256()) == 1 &&
+            EVP_PKEY_encrypt(wctx, NULL, &wlen, key, sizeof(key)) == 1;
+  if(ok) {
+    wrapped.resize(int(wlen));
+    ok = EVP_PKEY_encrypt(wctx, (unsigned char*)wrapped.data(), &wlen, key, sizeof(key)) == 1;
+    wrapped.resize(int(wlen));
+  }
+  EVP_PKEY_CTX_free(wctx);
+  EVP_PKEY_free(peer);
+  if(!ok || wrapped.isEmpty() || wrapped.size() > 1024)
+    return QByteArray();
+
+  QByteArray ct(plain.size(), 0);
+  unsigned char tag[16];
+  int outLen = 0, finLen = 0;
+  EVP_CIPHER_CTX_wrapper cctx;
+  ok = EVP_EncryptInit_ex(cctx.ptr(), EVP_aes_256_gcm(), NULL, NULL, NULL) == 1 &&
+       EVP_CIPHER_CTX_ctrl(cctx.ptr(), EVP_CTRL_GCM_SET_IVLEN, sizeof(iv), NULL) == 1 &&
+       EVP_EncryptInit_ex(cctx.ptr(), NULL, NULL, key, iv) == 1 &&
+       EVP_EncryptUpdate(cctx.ptr(), (unsigned char*)ct.data(), &outLen, (const unsigned char*)plain.constData(), plain.size()) == 1 &&
+       EVP_EncryptFinal_ex(cctx.ptr(), (unsigned char*)ct.data() + outLen, &finLen) == 1 &&
+       EVP_CIPHER_CTX_ctrl(cctx.ptr(), EVP_CTRL_GCM_GET_TAG, sizeof(tag), tag) == 1;
+  OPENSSL_cleanse(key, sizeof(key));
+  if(!ok)
+    return QByteArray();
+  ct.resize(outLen + finLen);
+
+  QByteArray out;
+  out.append("S1", 2);
+  out.append(char((wrapped.size() >> 8) & 0xFF));
+  out.append(char(wrapped.size() & 0xFF));
+  out.append(wrapped);
+  out.append((const char*)iv, sizeof(iv));
+  out.append((const char*)tag, sizeof(tag));
+  out.append(ct);
+  return out;
+}
+
+QByteArray lmcCrypto::openSealed(const QByteArray& sealed) {
+  if(pKey == NULL || sealed.size() < 2 + 2 + 12 + 16 + 1 || sealed.left(2) != "S1")
+    return QByteArray();
+  const int wlen = (uchar(sealed[2]) << 8) | uchar(sealed[3]);
+  if(wlen <= 0 || wlen > 1024 || sealed.size() < 4 + wlen + 12 + 16 + 1)
+    return QByteArray();
+  const QByteArray wrapped = sealed.mid(4, wlen);
+  const unsigned char* iv = (const unsigned char*)sealed.constData() + 4 + wlen;
+  unsigned char tag[16];
+  memcpy(tag, iv + 12, 16);
+  const int ctOff = 4 + wlen + 12 + 16;
+  const int ctLen = sealed.size() - ctOff;
+
+  EVP_PKEY_CTX* rctx = EVP_PKEY_CTX_new(pKey, NULL);
+  unsigned char key[256];
+  size_t klen = sizeof(key);
+  bool ok = rctx && EVP_PKEY_decrypt_init(rctx) == 1 &&
+            EVP_PKEY_CTX_set_rsa_padding(rctx, RSA_PKCS1_OAEP_PADDING) == 1 &&
+            EVP_PKEY_CTX_set_rsa_oaep_md(rctx, EVP_sha256()) == 1 &&
+            EVP_PKEY_CTX_set_rsa_mgf1_md(rctx, EVP_sha256()) == 1 &&
+            EVP_PKEY_decrypt(rctx, key, &klen, (const unsigned char*)wrapped.constData(), wrapped.size()) == 1 &&
+            klen == 32;
+  EVP_PKEY_CTX_free(rctx);
+  if(!ok)
+    return QByteArray();
+
+  QByteArray plain(ctLen, 0);
+  int outLen = 0, finLen = 0;
+  EVP_CIPHER_CTX_wrapper cctx;
+  ok = EVP_DecryptInit_ex(cctx.ptr(), EVP_aes_256_gcm(), NULL, NULL, NULL) == 1 &&
+       EVP_CIPHER_CTX_ctrl(cctx.ptr(), EVP_CTRL_GCM_SET_IVLEN, 12, NULL) == 1 &&
+       EVP_DecryptInit_ex(cctx.ptr(), NULL, NULL, key, iv) == 1 &&
+       EVP_DecryptUpdate(cctx.ptr(), (unsigned char*)plain.data(), &outLen, (const unsigned char*)sealed.constData() + ctOff, ctLen) == 1 &&
+       EVP_CIPHER_CTX_ctrl(cctx.ptr(), EVP_CTRL_GCM_SET_TAG, sizeof(tag), tag) == 1 &&
+       EVP_DecryptFinal_ex(cctx.ptr(), (unsigned char*)plain.data() + outLen, &finLen) == 1;
+  OPENSSL_cleanse(key, sizeof(key));
+  if(!ok)
+    return QByteArray();
+  plain.resize(outLen + finLen);
+  return plain;
+}
+
+QByteArray lmcCrypto::sign(const QByteArray& data) {
+  if(pKey == NULL || data.isEmpty())
+    return QByteArray();
+  EVP_MD_CTX* mctx = EVP_MD_CTX_new();
+  size_t slen = 0;
+  QByteArray sig;
+  bool ok = mctx && EVP_DigestSignInit(mctx, NULL, EVP_sha256(), NULL, pKey) == 1 &&
+            EVP_DigestSignUpdate(mctx, data.constData(), data.size()) == 1 &&
+            EVP_DigestSignFinal(mctx, NULL, &slen) == 1;
+  if(ok) {
+    sig.resize(int(slen));
+    ok = EVP_DigestSignFinal(mctx, (unsigned char*)sig.data(), &slen) == 1;
+    sig.resize(int(slen));
+  }
+  EVP_MD_CTX_free(mctx);
+  return ok ? sig : QByteArray();
+}
+
+bool lmcCrypto::verify(const QByteArray& publicKeyPem, const QByteArray& data, const QByteArray& signature) {
+  if(data.isEmpty() || signature.isEmpty() || signature.size() > 1024)
+    return false;
+  EVP_PKEY* peer = parsePublicPem(publicKeyPem);
+  if(peer == NULL)
+    return false;
+  EVP_MD_CTX* mctx = EVP_MD_CTX_new();
+  const bool ok = mctx && EVP_DigestVerifyInit(mctx, NULL, EVP_sha256(), NULL, peer) == 1 &&
+                  EVP_DigestVerifyUpdate(mctx, data.constData(), data.size()) == 1 &&
+                  EVP_DigestVerifyFinal(mctx, (const unsigned char*)signature.constData(), signature.size()) == 1;
+  EVP_MD_CTX_free(mctx);
+  EVP_PKEY_free(peer);
+  return ok;
 }

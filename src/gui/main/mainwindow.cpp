@@ -964,9 +964,24 @@ void lmcMainWindow::createBrandBar(void) {
   menuButton->setAutoRaise(true);
   QMenu* allMenus = new QMenu(menuButton);
   if(pMainMenu) {
-    const QList<QAction*> top = pMainMenu->actions();
-    for(QAction* a : top)
-      allMenus->addAction(a);
+    //	One grouped list (design: files/history/broadcast | rooms | preferences | help | exit)
+    allMenus->addAction(transferAction);
+    allMenus->addAction(historyAction);
+    allMenus->addSeparator();
+    allMenus->addAction(chatRoomAction);
+    allMenus->addAction(publicChatAction);
+    allMenus->addAction(refreshAction);
+    allMenus->addSeparator();
+    allMenus->addAction(settingsAction);
+    allMenus->addSeparator();
+    QMenu* help = allMenus->addMenu(tr("&Help"));
+    help->addAction(helpAction);
+    help->addAction(updateAction);
+    help->addAction(diagnosticsAction);
+    help->addSeparator();
+    help->addAction(aboutAction);
+    allMenus->addSeparator();
+    allMenus->addAction(exitAction);
     pMainMenu->hide();
   }
   menuButton->setMenu(allMenus);

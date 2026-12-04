@@ -95,6 +95,7 @@ enum MessageType {
   MT_Note,
   MT_Folder,
   MT_Action,  // reaction / edit / delete of an earlier chat message
+  MT_Relay,   // sealed message handed to a peer that carries it to an offline recipient
   //	These are used only for local communication between layers
   MT_Group,
   MT_Version,
@@ -129,6 +130,7 @@ const QString MessageTypeNames[] = {
   "note",
   "folder",
   "action",
+  "relay",
   //	These are used only for local communication between layers
   "group",
   "version",
@@ -293,6 +295,7 @@ enum UserCap {
   UC_GroupMessage = 0x00000002,
   UC_Folder = 0x00000004,
   UC_Compact = 0x00000008,  // understands the compact wire form (messagecodec.h)
+  UC_Relay = 0x00000010,    // stores sealed messages for offline peers and understands MT_Relay
   UC_Max = 0xFFFFFFFF
 };
 

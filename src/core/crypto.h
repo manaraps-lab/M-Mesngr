@@ -73,17 +73,28 @@ public:
   //  Trust on first use: remembers each peer's key fingerprint in a small file and notes when it changes.
   void setTrustFile(const QString& path);
   bool peerKeyChanged(const QString& userId) const { return changedPeers.contains(userId); }
+  QByteArray peerPublicKey(const QString& userId) const { return peerKeys.value(userId); }
+  QString trustedKeyHash(const QString& userId) const { return knownPeers.value(userId); }
   QByteArray generateAES(QString* lpszUserId, QByteArray& pubKey);
   void retreiveAES(QString* lpszUserId, QByteArray& aesKeyIv);
   bool hasSession(QString* lpszUserId);
   QByteArray encrypt(QString* lpszUserId, QByteArray& clearData);
   QByteArray decrypt(QString* lpszUserId, QByteArray& cipherData);
 
+  //  Store-and-forward support. A "sealed" blob can only be opened by the owner of the
+  //  recipient key (random AES-256-GCM key wrapped with RSA-OAEP-SHA256); a relay that
+  //  merely carries it learns nothing. sign/verify use RSA PKCS#1 v1.5 over SHA-256.
+  static QByteArray sealTo(const QByteArray& recipientPublicKeyPem, const QByteArray& plain);
+  QByteArray openSealed(const QByteArray& sealed);          // empty on any failure
+  QByteArray sign(const QByteArray& data);                  // empty on failure
+  static bool verify(const QByteArray& publicKeyPem, const QByteArray& data, const QByteArray& signature);
+
   QByteArray publicKey;
   QString trustFile;
   QHash<QString, QString> knownPeers;
   QSet<QString> changedPeers;
   void notePeerKey(const QString& userId, const QByteArray& pubKey);
+  QHash<QString, QByteArray> peerKeys;   // last public key seen per peer (memory only)
 
 private:
   EVP_PKEY* pKey;

@@ -31,6 +31,7 @@ public:
   void suspend(void);
   void stop(void);
   QString physicalAddress(void);
+  lmcCrypto* crypto(void) const { return pCrypto; }
   void setLocalId(QString* lpszLocalId);
   void sendBroadcast(QString* lpszData);
   void learnSubnets(const QString& csv);

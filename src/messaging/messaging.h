@@ -3,6 +3,7 @@
 // Copyright (c) 2026 LAN Messenger.
 #pragma once
 
+#include "messaging/relaystore.h"
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -132,6 +133,7 @@ public:
   bool canReceive(void);
   void setLoopback(bool on);
   bool isLoopback(void);
+  QString relayName(const QString& userId) const { return relayNames.value(userId); }
   User* getUser(QString* lpszUserId);
   bool isPeerReady(QString* lpszUserId);
   void sendBroadcast(MessageType type, XmlMessage* pMessage);
@@ -183,6 +185,11 @@ private:
   bool addReceivedMsg(qint64 msgId, QString userId);
   struct QueuedMsg { qint64 msgId; QDateTime queued; XmlMessage message; };
   QMap<QString, QList<QueuedMsg> > offlineQueue;
+  RelayStore relayStore;
+  QHash<QString, QString> relayNames;   // display names of senders whose messages arrived through a relay
+  void handOffToRelay(qint64 msgId, const QString& toUserId, XmlMessage* pMessage);
+  void deliverRelay(const QString& toUserId);
+  void processRelay(MessageHeader* pHeader, XmlMessage* pMessage);
   void queueOffline(qint64 msgId, const QString& userId, XmlMessage* pMessage);
   void flushOffline(const QString& userId);
   void addPendingMsg(qint64 msgId, MessageType type, QString* lpszUserId, XmlMessage* pMessage);

@@ -75,6 +75,7 @@ add_library(lmc_core STATIC
     messaging/messagecodec.cpp
     core/arabictext.cpp
     core/linkinfo.cpp
+    messaging/relaystore.cpp
     gui/chat/chatactions.cpp
     gui/widgets/screenshot.cpp
     gui/widgets/actionhelper.h
@@ -149,6 +150,7 @@ add_library(lmc_core STATIC
     messaging/messagecodec.h
     core/arabictext.h
     core/linkinfo.h
+    messaging/relaystore.h
     gui/chat/chatactions.h
     gui/main/aboutdialog.ui
     gui/chat/broadcastwindow.ui

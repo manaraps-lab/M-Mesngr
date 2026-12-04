@@ -1041,6 +1041,17 @@ void lmcCore::createChatWindow(QString* lpszUserId) {
   chatWindows.append(pChatWindow);
   User* pLocalUser = pMessaging->localUser;
   User* pRemoteUser = pMessaging->getUser(lpszUserId);
+  //	A message can arrive through a relay while its sender is offline: open the chat with a
+  //	placeholder contact (shown as offline) so the message is not lost.
+  static User ghost;
+  if(!pRemoteUser) {
+    ghost = User();
+    ghost.id = *lpszUserId;
+    ghost.name = pMessaging->relayName(*lpszUserId).isEmpty() ? *lpszUserId : pMessaging->relayName(*lpszUserId);
+    ghost.status = QStringLiteral("gone");
+    ghost.caps = 0;
+    pRemoteUser = &ghost;
+  }
   connect(pChatWindow, &lmcChatWindow::messageSent, this, &lmcCore::sendMessage);
   connect(pChatWindow, &lmcChatWindow::showHistory, this, &lmcCore::showHistory);
   connect(pChatWindow, &lmcChatWindow::showTransfers, this, &lmcCore::showTransfers);

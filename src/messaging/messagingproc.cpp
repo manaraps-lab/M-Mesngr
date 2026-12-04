@@ -5,6 +5,9 @@
 #include "core/stdlocation.h"
 #include "messaging.h"
 #include "core/linkinfo.h"
+#include "core/crypto.h"
+#include <QDataStream>
+#include <QDateTime>
 #include "message.h"
 #include "network/network.h"
 #include <QDir>
@@ -58,6 +61,14 @@ void lmcMessaging::sendMessage(MessageType type, QString* lpszUserId, XmlMessage
   case MT_Version:
     sendWebMessage(type, pMessage);
     break;
+  case MT_Relay: {
+    User* peer = lpszUserId ? getUser(lpszUserId) : NULL;
+    if(peer && (peer->caps & UC_Relay)) {
+      prepareMessage(type, msgId, false, lpszUserId, pMessage);
+      msgId++;
+    }
+    break;
+  }
   case MT_Action: {
     //  Older peers do not know this message type: do not send it to them.
     User* peer = lpszUserId ? getUser(lpszUserId) : NULL;
@@ -218,6 +229,11 @@ void lmcMessaging::prepareMessage(MessageType type, qint64 msgId, bool retry, QS
     if(!retry)
       addPendingMsg(msgId, MT_Message, lpszUserId, pMessage);
     break;
+  case MT_Relay:
+    //	tracked like a message: a resend happens until the peer acknowledges
+    if(!retry)
+      addPendingMsg(msgId, MT_Relay, lpszUserId, pMessage);
+    break;
   case MT_GroupMessage:
     break;
   case MT_PublicMessage:
@@ -343,6 +359,12 @@ void lmcMessaging::processMessage(MessageHeader* pHeader, XmlMessage* pMessage) 
     reply.addData(XN_MESSAGEID, msgId);
     sendMessage(MT_Acknowledge, &pHeader->userId, &reply);
     break;
+  case MT_Relay:
+    processRelay(pHeader, pMessage);
+    msgId = QString::number(pHeader->id);
+    reply.addData(XN_MESSAGEID, msgId);
+    sendMessage(MT_Acknowledge, &pHeader->userId, &reply);
+    break;
   case MT_Action:
     //  Duplicates (resends) are dropped; every action is acknowledged like a message.
     if(addReceivedMsg(pHeader->id, pHeader->userId))
@@ -414,5 +436,55 @@ void lmcMessaging::processWebMessage(MessageHeader* pHeader, XmlMessage* pMessag
     break;
   default:
     break;
+  }
+}
+
+
+//	"store": keep a sealed envelope for an offline peer (and forward it at once if that peer is visible).
+//	"deliver": a relay hands us an envelope addressed to this device; open, verify, dedupe, show.
+void lmcMessaging::processRelay(MessageHeader* pHeader, XmlMessage* pMessage) {
+  const QString op = pMessage->data(XN_RELAYOP);
+  const QString to = pMessage->data(XN_RELAYTO);
+  const QByteArray blob = QByteArray::fromBase64(pMessage->data(XN_RELAYBLOB).toLatin1());
+  if(blob.isEmpty() || blob.size() > RelayStore::kMaxBlob)
+    return;
+
+  if(op == QLatin1String("store")) {
+    if(to == localUser->id || !getUser(&pHeader->userId))
+      return;
+    if(relayStore.add(to, blob, QDateTime::currentMSecsSinceEpoch()) && getUser(const_cast<QString*>(&to)))
+      deliverRelay(to);
+    return;
+  }
+
+  if(op == QLatin1String("deliver") && to == localUser->id && pNetwork && pNetwork->crypto()) {
+    lmcCrypto* crypto = pNetwork->crypto();
+    //	first peek at the sender id to find the key we trust for it: open once without trust to read it
+    RelayInner probe;
+    QString why;
+    const QByteArray plain = crypto->openSealed(blob);
+    if(plain.isEmpty())
+      return;
+    QDataStream peek(plain);
+    peek.setVersion(QDataStream::Qt_6_0);
+    QByteArray magic;
+    QString from;
+    peek >> magic >> from;
+    if(peek.status() != QDataStream::Ok || magic != "R1")
+      return;
+    const QString trusted = crypto->trustedKeyHash(from);
+    if(crypto->peerKeyChanged(from) ||
+       !RelayEnvelope::open(*crypto, blob, localUser->id, QDateTime::currentMSecsSinceEpoch(), trusted, &probe, &why)) {
+      qCWarning(lmcMsg(), "Relayed message rejected: %s", qPrintable(why));
+      return;
+    }
+    if(!addReceivedMsg(probe.mid, probe.from))
+      return; // already received directly or earlier
+    XmlMessage inner(QString::fromUtf8(probe.payload));
+    if(!probe.name.isEmpty())
+      relayNames.insert(probe.from, probe.name);
+    QString fromId = probe.from;
+    qCInfo(lmcMsg(), "Message %lld from %s received through relay", probe.mid, qPrintable(fromId));
+    emit messageReceived(MT_Message, &fromId, &inner);
   }
 }

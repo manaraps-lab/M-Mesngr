@@ -25,6 +25,9 @@
 #define XN_PRESENCE "presence"
 #define XN_STATUS "status"
 #define XN_NETTYPE "nettype"
+#define XN_RELAYOP "relayop"     /* "store" (to a relay) or "deliver" (relay to recipient) */
+#define XN_RELAYTO "relayto"
+#define XN_RELAYBLOB "relayblob" /* base64 of the sealed envelope */
 #define XN_POLL "poll"     /* number of options when the message is a quick poll */
 #define XN_PINNED "pinned" /* "1" while the message is pinned */
 #define XN_AVATAR "avatar"
