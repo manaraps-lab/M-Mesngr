@@ -186,26 +186,35 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-      # PREVIEW installer (Qt wizard). Separate artifact, never replaces the NSIS
-      # installer above; any failure here must not fail the build.
-      - name: Build setup preview
+      # MANARA Setup: ONE file (MANARA-Setup-<version>.exe) = NSIS carrier + Qt wizard + release tree.
+      # Separate artifact, never replaces the NSIS installer above; any failure here must not
+      # fail the build. If the carrier cannot be built, a zip of the same tree is uploaded instead.
+      - name: Build MANARA Setup (single file)
         continue-on-error: true
         shell: pwsh
         run: |
           cmake -S setup/ui -B build-setup -G Ninja -DCMAKE_BUILD_TYPE=Release "-DSETUP_VERSION=$env:PKG_VERSION"
           cmake --build build-setup
-          $dst = "$env:RUNNER_TEMP\setup-preview\MANARA-Messenger"
-          New-Item -ItemType Directory -Force $dst | Out-Null
-          Copy-Item -Recurse release\* $dst
-          Copy-Item build-setup\MANARA-Setup.exe $dst
+          $tree = "$env:RUNNER_TEMP\setup-tree"
+          New-Item -ItemType Directory -Force $tree | Out-Null
+          Copy-Item -Recurse release\* $tree
+          Copy-Item build-setup\MANARA-Setup.exe $tree
           New-Item -ItemType Directory -Force setup-preview | Out-Null
-          Compress-Archive -Path "$dst\*" -DestinationPath "setup-preview\MANARA-Setup-Preview-$env:PKG_VERSION.zip"
+          $out = (Resolve-Path setup-preview).Path + "\MANARA-Setup-$env:PKG_VERSION.exe"
+          $makensis = if ($env:MAKENSIS) { $env:MAKENSIS } else { 'C:\Program Files (x86)\NSIS\makensis.exe' }
+          & $makensis "/DTREE=$tree" "/DOUTFILE=$out" setup\win32\wrapper.nsi
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) {
+            Write-Host "carrier failed (exit $LASTEXITCODE): uploading a zip instead"
+            Compress-Archive -Path "$tree\*" -DestinationPath "setup-preview\MANARA-Setup-$env:PKG_VERSION.zip"
+          } else {
+            Write-Host ("MANARA-Setup: {0:N1} MB" -f ((Get-Item $out).Length / 1MB))
+          }
 
-      - name: Upload setup preview
-        if: always() && hashFiles('setup-preview/*.zip') != ''
+      - name: Upload MANARA Setup
+        if: always() && hashFiles('setup-preview/*') != ''
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: MANARA-Setup-Preview
-          path: setup-preview/*.zip
-          retention-days: 3
+          name: MANARA-Setup
+          path: setup-preview/*
+          retention-days: 7
