@@ -59,4 +59,12 @@ QStringList unregisterWindows(const QString& targetDir);
 //  `touchSystem=false` skips firewall/registry/shortcut removal (used by tests).
 Result uninstall(const QString& targetDir, const Progress& progress, bool touchSystem = true);
 
+//  A running Qt program holds its own DLLs open, so an uninstaller started from inside the install folder cannot
+//  delete them. It therefore copies itself (and the whole folder) to a temp folder, restarts from there and removes
+//  the real folder. needsRelocation: are we running from an installed folder? relocateCopy: make the temp copy
+//  (returns its path, empty + error on failure). cleanupRelocated: remove that temp copy once we have exited.
+bool needsRelocation(const QString& appDir);
+QString relocateCopy(const QString& fromDir, QString* error);
+void cleanupRelocated(const QString& tempDir);
+
 }  // namespace SetupCore

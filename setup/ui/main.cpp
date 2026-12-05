@@ -10,6 +10,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QLocale>
+#include <QProcess>
 #include <QTimer>
 
 #ifndef SETUP_VERSION
@@ -32,6 +33,21 @@ int main(int argc, char** argv) {
     arabic = lang.startsWith(QLatin1String("ar"));
 
   const QString appDir = QCoreApplication::applicationDirPath();
+  const bool relocated = args.contains(QStringLiteral("--relocated"));
+  //  Uninstaller started from the installed folder: restart from a temp copy so its own DLLs can be deleted.
+  if(uninstall && !relocated && SetupCore::needsRelocation(appDir) && !args.contains(QStringLiteral("--screenshot"))) {
+    QString err;
+    const QString tmp = SetupCore::relocateCopy(appDir, &err);
+    if(!tmp.isEmpty()) {
+      QStringList next{QStringLiteral("--relocated"), QStringLiteral("--target"), appDir};
+      if(!lang.isEmpty())
+        next << QStringLiteral("--lang") << lang;
+      if(QProcess::startDetached(QDir(tmp).filePath(exeName), next, tmp))
+        return 0;
+      SetupCore::cleanupRelocated(tmp);
+    }
+    // could not relocate: carry on in place (a few files may then stay behind and are reported)
+  }
   Wizard w(uninstall, appDir, QStringLiteral(SETUP_VERSION), arabic);
   if(uninstall)
     w.setTarget(appDir);
@@ -50,5 +66,8 @@ int main(int argc, char** argv) {
     return 0;
   }
   w.show();
-  return app.exec();
+  const int rc = app.exec();
+  if(relocated)
+    SetupCore::cleanupRelocated(appDir);
+  return rc;
 }

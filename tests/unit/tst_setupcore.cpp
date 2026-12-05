@@ -97,6 +97,29 @@ private slots:
     QVERIFY(QFileInfo::exists(o.targetDir + "/MANARA-Messenger.exe"));
     QVERIFY(QFileInfo::exists(o.targetDir + "/manara.rcc"));
   }
+  void uninstallerRelocatesBecauseItsOwnDllsAreLocked() {
+    // regression: Windows could not delete Qt6Core.dll etc. while the uninstaller ran from the install folder
+    QTemporaryDir inst;
+    put(QDir(inst.path()), "MANARA-Messenger.exe", "e");
+    put(QDir(inst.path()), "Qt6Core.dll", "d");
+    put(QDir(inst.path()), "platforms/qwindows.dll", "p");
+    QVERIFY(needsRelocation(inst.path()));
+    QTemporaryDir other;
+    QVERIFY(!needsRelocation(other.path()));
+    QString err;
+    const QString tmp = relocateCopy(inst.path(), &err);
+    QVERIFY2(!tmp.isEmpty(), qPrintable(err));
+    QVERIFY(tmp != inst.path() && tmp.contains("MANARA-Uninstall-"));
+    QVERIFY(QFileInfo::exists(tmp + "/Qt6Core.dll"));
+    QVERIFY(QFileInfo::exists(tmp + "/platforms/qwindows.dll"));
+    cleanupRelocated(tmp);
+    QVERIFY(!QFileInfo::exists(tmp));
+    // refuses to delete anything that is not one of our own temp copies
+    QTemporaryDir innocent;
+    put(QDir(innocent.path()), "keep.txt", "k");
+    cleanupRelocated(innocent.path());
+    QVERIFY(QFileInfo::exists(innocent.path() + "/keep.txt"));
+  }
   void windowsPathRules() {
     // checked on every OS: this is the rule that failed on Windows ("/" was accepted)
     QVERIFY(!isWindowsStylePathOk("/"));

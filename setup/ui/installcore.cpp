@@ -3,6 +3,8 @@
 #include "installcore.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
+#include <QThread>
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
@@ -281,6 +283,47 @@ QStringList unregisterWindows(const QString& targetDir) {
   return notes;
 }
 
+bool needsRelocation(const QString& appDir) {
+  return QFileInfo::exists(QDir(appDir).filePath(QLatin1String(kAppExe)));
+}
+
+QString relocateCopy(const QString& fromDir, QString* error) {
+  const QString base = QDir::tempPath() + QStringLiteral("/MANARA-Uninstall-") +
+                       QString::number(QDateTime::currentMSecsSinceEpoch(), 16);
+  if(!QDir().mkpath(base)) {
+    if(error)
+      *error = QStringLiteral("cannot create ") + base;
+    return QString();
+  }
+  QDir from(fromDir);
+  QDirIterator it(fromDir, QDir::Files | QDir::NoDotAndDotDot | QDir::Hidden, QDirIterator::Subdirectories);
+  while(it.hasNext()) {
+    const QString f = it.next();
+    const QString rel = from.relativeFilePath(f);
+    const QString dst = base + QLatin1Char('/') + rel;
+    QDir().mkpath(QFileInfo(dst).absolutePath());
+    if(!QFile::copy(f, dst)) {
+      if(error)
+        *error = QStringLiteral("cannot copy ") + rel;
+      QDir(base).removeRecursively();
+      return QString();
+    }
+  }
+  return base;
+}
+
+void cleanupRelocated(const QString& tempDir) {
+  if(tempDir.isEmpty() || !tempDir.contains(QLatin1String("MANARA-Uninstall-")))
+    return;   // never delete anything that is not one of our own temp copies
+#ifdef Q_OS_WIN
+  QProcess::startDetached(QStringLiteral("cmd.exe"),
+                          {QStringLiteral("/c"), QStringLiteral("ping 127.0.0.1 -n 4 >nul & rmdir /s /q \"%1\"")
+                                                    .arg(QDir::toNativeSeparators(tempDir))});
+#else
+  QDir(tempDir).removeRecursively();
+#endif
+}
+
 Result uninstall(const QString& targetDir, const Progress& progress, bool touchSystem) {
   Result r;
   if(!targetLooksValid(targetDir) || !QFileInfo(QDir(targetDir).filePath(QLatin1String(kAppExe))).exists()) {
@@ -292,13 +335,21 @@ Result uninstall(const QString& targetDir, const Progress& progress, bool touchS
   QDirIterator it(targetDir, QDir::Files | QDir::NoDotAndDotDot | QDir::Hidden, QDirIterator::Subdirectories);
   while(it.hasNext())
     files << it.next();
-  int n = 0;
+  int n = 0, failed = 0;
   for(const QString& f : files) {
     ++n;
     if(QDir::cleanPath(f) == self)
       continue;   // the running uninstaller is removed afterwards
-    if(!QFile::remove(f))
+    //  a few tries: antivirus or the just-closed program may still hold the file for a moment
+    bool removed = QFile::remove(f);
+    for(int retry = 0; !removed && retry < 6; retry++) {
+      QThread::msleep(250);
+      removed = QFile::remove(f);
+    }
+    if(!removed) {
+      ++failed;
       r.notes << QStringLiteral("could not remove ") + QDir::toNativeSeparators(f);
+    }
     if(progress)
       progress(int(n * 100 / qMax<qsizetype>(1, files.size())), QFileInfo(f).fileName());
   }
@@ -320,7 +371,9 @@ Result uninstall(const QString& targetDir, const Progress& progress, bool touchS
                                                       .arg(QDir::toNativeSeparators(self), QDir::toNativeSeparators(targetDir))});
   }
 #endif
-  r.ok = true;
+  r.ok = failed == 0;
+  if(!r.ok)
+    r.error = QStringLiteral("%1 file(s) could not be removed").arg(failed);
   return r;
 }
 

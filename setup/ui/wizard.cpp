@@ -420,7 +420,13 @@ void Wizard::startUninstall() {
     Result r = uninstall(target, [this](int pct, const QString& f) {
       QMetaObject::invokeMethod(this, [this, pct, f] { ring->setValue(pct); workFile->setText(f); }, Qt::QueuedConnection);
     });
-    QMetaObject::invokeMethod(this, [this, r] { notes = r.notes; finish(r.ok, r.error); }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(this, [this, r, target] {
+      notes = r.notes;
+      finish(r.ok, r.ok ? QString()
+                        : tr2("Some files could not be removed (still in use). Restart the computer, then delete the folder: %1",
+                              QString::fromUtf8("تعذّرت إزالة بعض الملفات (ما زالت قيد الاستخدام). أعد تشغيل الجهاز ثم احذف المجلد: %1"))
+                              .arg(QDir::toNativeSeparators(target)));
+    }, Qt::QueuedConnection);
   });
   connect(t, &QThread::finished, t, &QObject::deleteLater);
   t->start();
