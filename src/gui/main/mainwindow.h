@@ -129,6 +129,9 @@ private slots:
   void txtNote_lostFocus(void);
 
 private:
+  void sendVoiceNote(const QString& userId);
+  void screenshotHotkey_triggered(void);
+  class GlobalHotkey* hotkey = nullptr;
   void createMainMenu(void);
   void createTrayMenu(void);
   void createTrayIcon(void);

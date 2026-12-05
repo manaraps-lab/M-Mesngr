@@ -144,8 +144,8 @@ QWidget#wgtSidebar QTreeWidget#tvUserList { background: transparent; border: non
 QWidget#wgtSidebar QLabel#lblEmpty { background: transparent; border: none; color: #E6EEFF; padding: 24px 28px; }
 QWidget#wgtSidebar QFrame#frame { background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28); border-radius: 14px; }
 QWidget#wgtSidebar QLabel#lblUserName { color: #FFFFFF; }
-QWidget#wgtSidebar QLabel#lblStatus { color: #C9D8FF; }
-QWidget#wgtSidebar QLineEdit#txtNote { color: #E6EEFF; }
+QWidget#wgtSidebar QLabel#lblStatus { color: #FFFFFF; font-weight: 600; }
+QWidget#wgtSidebar QLineEdit#txtNote { color: #F2F6FF; }
 QWidget#wgtSidebar QLineEdit#txtNote:hover, QWidget#wgtSidebar QLineEdit#txtNote:focus { background: rgba(255,255,255,0.16); border-color: rgba(255,255,255,0.28); color: #FFFFFF; }
 QWidget#wgtSidebar QWidget#wgtToolBar { background: #F2F6FF; border-top: none; }
 QWidget#wgtSidebar QWidget#wgtToolBar QToolButton { color: #1B2F6B; }

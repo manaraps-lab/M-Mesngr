@@ -77,6 +77,16 @@
         <file alias="chat@2x">resources/images/chat@2x.png</file>
         <file alias="hotkeysettings">resources/images/hotkeysettings.png</file>
         <file alias="hotkeysettings@2x">resources/images/hotkeysettings@2x.png</file>
+        <file alias="toolchat">resources/images/toolchat.png</file>
+        <file alias="toolchat@2x">resources/images/toolchat@2x.png</file>
+        <file alias="toolfile">resources/images/toolfile.png</file>
+        <file alias="toolfile@2x">resources/images/toolfile@2x.png</file>
+        <file alias="toolbroadcast">resources/images/toolbroadcast.png</file>
+        <file alias="toolbroadcast@2x">resources/images/toolbroadcast@2x.png</file>
+        <file alias="toolroom">resources/images/toolroom.png</file>
+        <file alias="toolroom@2x">resources/images/toolroom@2x.png</file>
+        <file alias="toolpublic">resources/images/toolpublic.png</file>
+        <file alias="toolpublic@2x">resources/images/toolpublic@2x.png</file>
         <file alias="chatroom">resources/images/chatroom.png</file>
         <file alias="chatroom@2x">resources/images/chatroom@2x.png</file>
         <file alias="addcontact">resources/images/addcontact.png</file>

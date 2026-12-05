@@ -1599,6 +1599,42 @@ File may not exist, or may not be compatible with this version of %2.</source>
         <source>Send screenshot</source>
         <translation>إرسال لقطة شاشة</translation>
     </message>
+    <message>
+        <source>Send voice note...</source>
+        <translation>إرسال رسالة صوتية...</translation>
+    </message>
+    <message>
+        <source>Voice note</source>
+        <translation>رسالة صوتية</translation>
+    </message>
+    <message>
+        <source>Recording... speak now.</source>
+        <translation>جارٍ التسجيل... تحدّث الآن.</translation>
+    </message>
+    <message>
+        <source>Stop and send</source>
+        <translation>إيقاف وإرسال</translation>
+    </message>
+    <message>
+        <source>No microphone was found on this computer.</source>
+        <translation>لم يُعثر على ميكروفون في هذا الحاسوب.</translation>
+    </message>
+    <message>
+        <source>Recording could not start. Check that a microphone is connected and that apps are allowed to use it.</source>
+        <translation>تعذّر بدء التسجيل. تأكد من توصيل ميكروفون ومن السماح للتطبيقات باستخدامه.</translation>
+    </message>
+    <message>
+        <source>The recording was too short to send.</source>
+        <translation>التسجيل قصير جدًا للإرسال.</translation>
+    </message>
+    <message>
+        <source>The screenshot was copied to the clipboard. Send it to %1 as well?</source>
+        <translation>نُسخت لقطة الشاشة إلى الحافظة. هل ترسلها إلى %1 أيضًا؟</translation>
+    </message>
+    <message>
+        <source>The screenshot was copied to the clipboard.</source>
+        <translation>نُسخت لقطة الشاشة إلى الحافظة.</translation>
+    </message>
 
     <message>
         <source>Find a Device...</source>

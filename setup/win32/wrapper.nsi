@@ -15,6 +15,7 @@ SetCompressor /SOLID lzma
   !error "OUTFILE is required"
 !endif
 
+Icon "package\images\setup.ico"
 Name "MANARA Messenger Setup"
 OutFile "${OUTFILE}"
 RequestExecutionLevel admin

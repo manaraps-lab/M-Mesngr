@@ -51,6 +51,15 @@
 #include "gui/chat/chatmessageview.h"
 #include "storage/historystore.h"
 #include "gui/widgets/screenshot.h"
+#include "gui/main/globalhotkey.h"
+#include "gui/main/voicerecorder.h"
+#include "core/voicenote.h"
+#include <QClipboard>
+#include <QDialog>
+#include <QGuiApplication>
+#include <QHBoxLayout>
+#include <QImage>
+#include <QPushButton>
 #include "gui/main/navrail.h"
 
 lmcMainWindow::lmcMainWindow(QWidget* parent, Qt::WindowFlags flags)
@@ -153,6 +162,12 @@ void lmcMainWindow::init(User* pLocalUser, QList<Group>* pGroupList, bool connec
 
   createGroupMenu();
   createUserMenu();
+
+  // System-wide screenshot key (Ctrl+Alt+S). If another program owns it, the app goes without it.
+  hotkey = new GlobalHotkey(this);
+  connect(hotkey, &GlobalHotkey::triggered, this, &lmcMainWindow::screenshotHotkey_triggered);
+  if(GlobalHotkey::isSupported() && !hotkey->registerScreenshotKey())
+    qWarning("screenshot hotkey Ctrl+Alt+S could not be registered");
 
   ui.tvUserList->setIconSize(QSize(16, 16));
   ui.tvUserList->setProperty("sidebarStyle", true);
@@ -816,6 +831,7 @@ void lmcMainWindow::tvUserList_itemContextMenu(QTreeWidgetItem* pItem, QPoint& p
     const QString userId = pItem->data(0, IdRole).toString();
     const bool muted = Mute::isMuted(userId);
     QAction* shotAction = fileCap ? pUserMenu->addAction(tr("Send screenshot")) : nullptr;
+    QAction* voiceAction = fileCap ? pUserMenu->addAction(tr("Send voice note...")) : nullptr;
     QAction* verifyAction = pUserMenu->addAction(tr("Verify identity..."));
     QAction* muteSep = pUserMenu->addSeparator();
     QAction* muteAction = pUserMenu->addAction(muted ? tr("Unmute notifications") : tr("Mute notifications"));
@@ -827,6 +843,8 @@ void lmcMainWindow::tvUserList_itemContextMenu(QTreeWidgetItem* pItem, QPoint& p
     }
     if(chosen == verifyAction)
       emit verifyIdentityRequested(userId);
+    if(voiceAction && chosen == voiceAction)
+      sendVoiceNote(userId);
     if(shotAction && chosen == shotAction) {
       QString path = ScreenShot::captureToTemp(this);
       if(!path.isEmpty())
@@ -836,12 +854,85 @@ void lmcMainWindow::tvUserList_itemContextMenu(QTreeWidgetItem* pItem, QPoint& p
       pUserMenu->removeAction(shotAction);
       delete shotAction;
     }
+    if(voiceAction) {
+      pUserMenu->removeAction(voiceAction);
+      delete voiceAction;
+    }
     pUserMenu->removeAction(verifyAction);
     delete verifyAction;
     pUserMenu->removeAction(muteAction);
     pUserMenu->removeAction(muteSep);
     delete muteAction;
     delete muteSep;
+  }
+}
+
+void lmcMainWindow::sendVoiceNote(const QString& userId) {
+  if(!VoiceRecorder::isSupported()) {
+    QMessageBox::information(this, lmcStrings::appName(), tr("No microphone was found on this computer."));
+    return;
+  }
+  VoiceRecorder rec;
+  QString err;
+  if(!rec.start(&err)) {
+    QMessageBox::warning(this, lmcStrings::appName(), tr("Recording could not start. Check that a microphone is connected and that apps are allowed to use it."));
+    return;
+  }
+  QDialog dlg(this);
+  dlg.setWindowTitle(tr("Voice note"));
+  QVBoxLayout* col = new QVBoxLayout(&dlg);
+  QLabel* info = new QLabel(tr("Recording... speak now."), &dlg);
+  info->setAlignment(Qt::AlignCenter);
+  QLabel* time = new QLabel(QStringLiteral("0:00"), &dlg);
+  time->setAlignment(Qt::AlignCenter);
+  QFont big = time->font();
+  big.setPointSize(big.pointSize() + 12);
+  big.setBold(true);
+  time->setFont(big);
+  QHBoxLayout* row = new QHBoxLayout();
+  QPushButton* send = new QPushButton(tr("Stop and send"), &dlg);
+  QPushButton* cancel = new QPushButton(tr("Cancel"), &dlg);
+  send->setDefault(true);
+  row->addWidget(send);
+  row->addWidget(cancel);
+  col->addWidget(info);
+  col->addWidget(time);
+  col->addLayout(row);
+  connect(send, &QPushButton::clicked, &dlg, &QDialog::accept);
+  connect(cancel, &QPushButton::clicked, &dlg, &QDialog::reject);
+  connect(&rec, &VoiceRecorder::tick, &dlg, [time](int s) { time->setText(VoiceNote::durationText(s)); });
+  connect(&rec, &VoiceRecorder::limitReached, &dlg, &QDialog::accept);
+  if(dlg.exec() != QDialog::Accepted) {
+    rec.cancel();
+    return;
+  }
+  QString path = rec.stopAndSave();
+  if(path.isEmpty()) {
+    QMessageBox::information(this, lmcStrings::appName(), tr("The recording was too short to send."));
+    return;
+  }
+  QString id = userId;
+  sendMessage(MT_File, &id, &path);
+}
+
+void lmcMainWindow::screenshotHotkey_triggered(void) {
+  const QString path = ScreenShot::captureToTemp(this);
+  if(path.isEmpty())
+    return;
+  QGuiApplication::clipboard()->setImage(QImage(path));
+  QTreeWidgetItem* it = ui.tvUserList->currentItem();
+  const bool canSend = it && it->data(0, TypeRole).toString().compare("User") == 0 &&
+                       ((it->data(0, CapsRole).toUInt() & UC_File) == UC_File);
+  if(canSend) {
+    const QString name = it->text(0);
+    if(QMessageBox::question(this, lmcStrings::appName(),
+                             tr("The screenshot was copied to the clipboard. Send it to %1 as well?").arg(name)) == QMessageBox::Yes) {
+      QString id = it->data(0, IdRole).toString();
+      QString p = path;
+      sendMessage(MT_File, &id, &p);
+    }
+  } else {
+    showTrayMessage(TM_Minimize, tr("The screenshot was copied to the clipboard."), lmcStrings::appName(), TMI_Info);
   }
 }
 
@@ -1281,25 +1372,25 @@ void lmcMainWindow::createToolBar(void) {
   pToolBar->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
   toolChatAction = ActionHelper::createAction(pToolBar, "&Conversation", this,
                                               &lmcMainWindow::userConversationAction_triggered,
-                                              QIcon(QPixmap(IDR_CHAT, "PNG")));
+                                              QIcon(QPixmap(IDR_TOOLCHAT, "PNG")));
   toolChatAction->setIconText(tr("Chat"));
   toolChatAction->setEnabled(false);
   toolFileAction = ActionHelper::createAction(pToolBar, "Send &File", this,
                                               &lmcMainWindow::userFileAction_triggered,
-                                              QIcon(QPixmap(IDR_FILE, "PNG")));
+                                              QIcon(QPixmap(IDR_TOOLFILE, "PNG")));
   toolFileAction->setIconText(tr("Files"));
   toolFileAction->setEnabled(false);
   toolBroadcastAction = ActionHelper::createAction(pToolBar, "Send &Broadcast Message", this,
                                                    &lmcMainWindow::userBroadcastAction_triggered,
-                                                   QIcon(QPixmap(IDR_BROADCASTMSG, "PNG")));
+                                                   QIcon(QPixmap(IDR_TOOLBROADCAST, "PNG")));
   toolBroadcastAction->setIconText(tr("Broadcast"));
   toolChatRoomAction = ActionHelper::createAction(pToolBar, "&New Chat Room", this,
                                                   &lmcMainWindow::chatRoomAction_triggered,
-                                                  QIcon(QPixmap(IDR_NEWCHATROOM, "PNG")));
+                                                  QIcon(QPixmap(IDR_TOOLROOM, "PNG")));
   toolChatRoomAction->setIconText(tr("New room"));
   toolPublicChatAction = ActionHelper::createAction(pToolBar, "&Public Chat", this,
                                                     &lmcMainWindow::publicChatAction_triggered,
-                                                    QIcon(QPixmap(IDR_CHATROOM, "PNG")));
+                                                    QIcon(QPixmap(IDR_TOOLPUBLIC, "PNG")));
   toolPublicChatAction->setIconText(tr("Public"));
 
   //	QToolBar buttons do not take Tab focus by default, so enable it explicitly.

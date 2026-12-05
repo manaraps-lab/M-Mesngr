@@ -193,6 +193,10 @@ set_tests_properties(safetycode PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscree
 lmc_add_unit_test(applock unit/tst_applock.cpp)
 set_tests_properties(applock PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# MANARA: voice note WAV helpers (pure, no audio API).
+lmc_add_unit_test(voicenote unit/tst_voicenote.cpp)
+set_tests_properties(voicenote PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Aggregate for CI: `cmake --build build --target lmc_unit_tests` builds every
 # unit test without listing them in build.yml. This aggregate itself is not
 # part of ALL; the tst_* executables stay in ALL as before. `package-local`

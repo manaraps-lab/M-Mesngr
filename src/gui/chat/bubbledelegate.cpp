@@ -200,9 +200,10 @@ QString BubbleDelegate::fileCardHtml(const QModelIndex& index) const {
                                   : tr("%1 sends you a file:").arg(userName);
   else
     caption = tr("Sending '%1' to %2.").arg(fileName, userName);
-  QString html = QStringLiteral("<b>") + caption.toHtmlEscaped() + QStringLiteral("</b><br/>") +
-                 fileName.toHtmlEscaped() + QStringLiteral(" (") +
-                 Helper::formatSize(fileSize) + QStringLiteral(")<br/>");
+  //  caption, then the file name in bold on its own line, then the size in a muted tone
+  QString html = QStringLiteral("<b>") + caption.toHtmlEscaped() + QStringLiteral("</b><br/><b>") +
+                 fileName.toHtmlEscaped() + QStringLiteral("</b> <span style='color:#5B6785'>(") +
+                 Helper::formatSize(fileSize) + QStringLiteral(")</span><br/>");
   FileOp op = (FileOp)Helper::indexOf(FileOpNames, FO_Max, fileOp);
   if(op == FO_Request) {
     if(fileMode == QLatin1String("receive")) {

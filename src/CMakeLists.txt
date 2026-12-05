@@ -12,6 +12,8 @@ set(LMC_RES_DIR ${CMAKE_CURRENT_SOURCE_DIR}/resources)
 add_library(lmc_core STATIC
     gui/main/aboutdialog.cpp
     gui/main/connectiondialog.cpp
+    gui/main/voicerecorder.cpp
+    gui/main/globalhotkey.cpp
     gui/chat/broadcastwindow.cpp
     gui/chat/bubbledelegate.cpp
     gui/chat/anchornavigator.cpp
@@ -84,6 +86,8 @@ add_library(lmc_core STATIC
     gui/main/navrail.h
     gui/main/aboutdialog.h
     gui/main/connectiondialog.h
+    gui/main/voicerecorder.h
+    gui/main/globalhotkey.h
     gui/chat/broadcastwindow.h
     gui/chat/bubbledelegate.h
     gui/chat/anchornavigator.h
@@ -201,7 +205,7 @@ endif()
 
 if(WIN32)
     # GetUserNameW(...) in Helper::getLogonName (shared.cpp)
-    target_link_libraries(lmc_core PUBLIC advapi32)
+    target_link_libraries(lmc_core PUBLIC advapi32 winmm)
 endif()
 
 # The executable contributes the entry point and the embedded resource bundle
