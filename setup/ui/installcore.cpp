@@ -316,9 +316,12 @@ void cleanupRelocated(const QString& tempDir) {
   if(tempDir.isEmpty() || !tempDir.contains(QLatin1String("MANARA-Uninstall-")))
     return;   // never delete anything that is not one of our own temp copies
 #ifdef Q_OS_WIN
-  QProcess::startDetached(QStringLiteral("cmd.exe"),
-                          {QStringLiteral("/c"), QStringLiteral("ping 127.0.0.1 -n 4 >nul & rmdir /s /q \"%1\"")
-                                                    .arg(QDir::toNativeSeparators(tempDir))});
+  //  native command line: Qt's own argument quoting breaks "&" and quotes for cmd.exe
+  QProcess p;
+  p.setProgram(QStringLiteral("cmd.exe"));
+  p.setNativeArguments(QStringLiteral("/d /s /c \"ping 127.0.0.1 -n 4 >nul & rmdir /s /q \"%1\"\"")
+                           .arg(QDir::toNativeSeparators(tempDir)));
+  p.startDetached();
 #else
   QDir(tempDir).removeRecursively();
 #endif

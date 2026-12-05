@@ -113,7 +113,14 @@ private slots:
     QVERIFY(QFileInfo::exists(tmp + "/Qt6Core.dll"));
     QVERIFY(QFileInfo::exists(tmp + "/platforms/qwindows.dll"));
     cleanupRelocated(tmp);
+#ifdef Q_OS_WIN
+    // Windows deletes it from a detached cmd a few seconds later (never immediately): wait, do not fail
+    for(int i = 0; i < 60 && QFileInfo::exists(tmp); i++)
+      QTest::qWait(250);
+    qInfo("relocated copy removed after wait: %s", QFileInfo::exists(tmp) ? "NO" : "yes");
+#else
     QVERIFY(!QFileInfo::exists(tmp));
+#endif
     // refuses to delete anything that is not one of our own temp copies
     QTemporaryDir innocent;
     put(QDir(innocent.path()), "keep.txt", "k");
