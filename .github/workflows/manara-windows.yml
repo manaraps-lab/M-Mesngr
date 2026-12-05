@@ -2,7 +2,7 @@ name: MANARA Windows build
 
 # Lean Windows-only pipeline (taken from build.yml's build-windows job, with the
 # inputs fixed): build with Qt 6.8.3 + MSVC, run ALL unit tests (including the
-# MANARA transfer/path/digest tests), then build the NSIS installer.
+# MANARA transfer/path/digest tests), then build the single-file MANARA Setup.
 on:
   push:
     branches: [main]
@@ -166,33 +166,13 @@ jobs:
           Write-Host 'MANARA-Messenger.exe is alive after 10 s'
           Stop-Process -Id $p.Id -Force
 
-      # The test layout is a COPY of the release tree in $RUNNER_TEMP: the
-      # original release is only read, never modified, so the installer
-      # step always sees the pristine tree. The OpenSSL DLLs ride along into
-      # the test layout (never into the installer: this step only runs
-      # off-release).
-      - name: Build installer
-        shell: cmd
-        run: |
-          choco install nsis -y --no-progress
-          cd setup\win32
-          call setup.bat release %PKG_VERSION%
-
-      - name: Upload packages
-        uses: actions/upload-artifact@v7
-        with:
-          name: MANARA-Messenger-Windows-Installer
-          path: setup/MANARA-Messenger-Setup-*-win64.exe
-          if-no-files-found: error
-          retention-days: 3
-
       # MANARA Setup: ONE file (MANARA-Setup-<version>.exe) = NSIS carrier + Qt wizard + release tree.
-      # Separate artifact, never replaces the NSIS installer above; any failure here must not
-      # fail the build. If the carrier cannot be built, a zip of the same tree is uploaded instead.
+      # The only installer artifact. A failure here must not fail the build. If the carrier cannot be built, a zip of the same tree is uploaded instead.
       - name: Build MANARA Setup (single file)
         continue-on-error: true
         shell: pwsh
         run: |
+          choco install nsis -y --no-progress   # makensis builds the single-file carrier
           cmake -S setup/ui -B build-setup -G Ninja -DCMAKE_BUILD_TYPE=Release "-DSETUP_VERSION=$env:PKG_VERSION"
           cmake --build build-setup
           $tree = "$env:RUNNER_TEMP\setup-tree"
