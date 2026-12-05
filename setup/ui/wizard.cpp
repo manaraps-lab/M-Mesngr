@@ -409,11 +409,17 @@ void Wizard::startUninstall() {
 #ifdef Q_OS_WIN
   const QString exe = QDir(target).filePath(QString::fromLatin1(kAppExe));
   if(QFileInfo::exists(exe)) {
-    QStringList a{QStringLiteral("/unsync")};
+    QStringList a{QStringLiteral("/silent"), QStringLiteral("/unsync")};
     if(keepHistoryCk->isChecked()) a << QStringLiteral("/nohistory") << QStringLiteral("/nofilehistory");
     if(keepConfigCk->isChecked()) a << QStringLiteral("/noconfig");
+    a << QStringLiteral("/quit");
     closeRunningApp();
-    QProcess::execute(exe, a);
+    QProcess p;   // bounded wait: a stuck program must never freeze the uninstaller
+    p.start(exe, a);
+    if(!p.waitForFinished(20000)) {
+      p.kill();
+      p.waitForFinished(3000);
+    }
   }
 #endif
   QThread* t = QThread::create([this, target] {

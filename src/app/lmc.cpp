@@ -288,7 +288,8 @@ bool lmcCore::start(void) {
   }
   // Shown only now: every window is initialised, so the event loop inside the
   // dialog can safely deliver pending events (language change) to them.
-  const QString welcomeName = showWelcomeIfFirstRun(pSettings);
+  // never in silent mode: the installer/uninstaller starts the program with /silent and must not wait on a dialog
+  const QString welcomeName = Helper::stringToBool(pInitParams->data(XN_ARGSILENTMODE)) ? QString() : showWelcomeIfFirstRun(pSettings);
   if(!welcomeName.isEmpty()) {
     pMessaging->localUser->name = welcomeName;
     pMainWindow->settingsChanged();
