@@ -74,28 +74,28 @@ jobs:
       - name: Verify exe version stamp
         shell: pwsh
         run: |
-          $vi = (Get-Item release\lmc.exe).VersionInfo
+          $vi = (Get-Item release\MANARA-Messenger.exe).VersionInfo
           Write-Host "FileVersionRaw: $($vi.FileVersionRaw)"
           Write-Host "ProductVersionRaw: $($vi.ProductVersionRaw)"
           Write-Host "FileVersion: $($vi.FileVersion)"
           Write-Host "ProductVersion: $($vi.ProductVersion)"
           if ($vi.FileVersion -ne $env:PKG_VERSION) {
-            throw "lmc.exe FileVersion '$($vi.FileVersion)' != PKG_VERSION '$env:PKG_VERSION'" }
+            throw "MANARA-Messenger.exe FileVersion '$($vi.FileVersion)' != PKG_VERSION '$env:PKG_VERSION'" }
           if ($vi.ProductVersion -ne $env:PKG_VERSION) {
-            throw "lmc.exe ProductVersion '$($vi.ProductVersion)' != PKG_VERSION '$env:PKG_VERSION'" }
+            throw "MANARA-Messenger.exe ProductVersion '$($vi.ProductVersion)' != PKG_VERSION '$env:PKG_VERSION'" }
 
       - name: Deploy Qt runtime
         shell: cmd
         run: |
           set QTDIR=%QT_ROOT_DIR%
-          windeployqt --release release\lmc.exe
+          windeployqt --release release\MANARA-Messenger.exe
 
       # setup.nsi installs vc_redist.x64.exe from this tree: windeployqt
       # stages it, fail fast if it didn't.
       - name: Assert VC++ redist staged
         shell: pwsh
         run: |
-          if (-not (Test-Path release/vc_redist.x64.exe)) { throw 'vc_redist.x64.exe missing beside lmc.exe' }
+          if (-not (Test-Path release/vc_redist.x64.exe)) { throw 'vc_redist.x64.exe missing beside MANARA-Messenger.exe' }
 
       # QSslSocket needs the Qt 6 TLS backend plugins; deploy them explicitly
       # in case windeployqt skipped them.
@@ -147,7 +147,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 1
 
-      # Startup smoke test: run the real lmc.exe headless (offscreen platform) from a
+      # Startup smoke test: run the real MANARA-Messenger.exe headless (offscreen platform) from a
       # COPY of the release tree and require that it is still alive after 10 s.
       - name: Smoke test (app starts and stays alive)
         continue-on-error: true
@@ -160,10 +160,10 @@ jobs:
           $env:QT_QPA_PLATFORM = 'offscreen'
           $env:USERPROFILE = Join-Path $env:RUNNER_TEMP 'smoke-home'
           New-Item -ItemType Directory -Force $env:USERPROFILE | Out-Null
-          $p = Start-Process -FilePath "$smoke\lmc.exe" -PassThru
+          $p = Start-Process -FilePath "$smoke\MANARA-Messenger.exe" -PassThru
           Start-Sleep -Seconds 10
-          if ($p.HasExited) { throw "lmc.exe exited early with code $($p.ExitCode)" }
-          Write-Host 'lmc.exe is alive after 10 s'
+          if ($p.HasExited) { throw "MANARA-Messenger.exe exited early with code $($p.ExitCode)" }
+          Write-Host 'MANARA-Messenger.exe is alive after 10 s'
           Stop-Process -Id $p.Id -Force
 
       # The test layout is a COPY of the release tree in $RUNNER_TEMP: the
