@@ -83,6 +83,20 @@ private slots:
     QVERIFY(targetLooksValid(s.path() + "/ok"));
     QVERIFY(freeSpace(s.path() + "/not/yet/there") > 0);
   }
+  void buildAlreadyNamedAfterTheProduct() {
+    // the build now produces MANARA-Messenger.exe directly: it must install as is (old lmc.exe trees still work above)
+    QTemporaryDir s, t;
+    put(QDir(s.path()), "MANARA-Messenger.exe", "exe");
+    put(QDir(s.path()), "manara.rcc", "r");
+    QCOMPARE(installedName("MANARA-Messenger.exe"), QString("MANARA-Messenger.exe"));
+    Options o;
+    o.sourceDir = s.path();
+    o.targetDir = t.path() + "/app";
+    const Result r = copyPayload(o, {});
+    QVERIFY2(r.ok, qPrintable(r.error));
+    QVERIFY(QFileInfo::exists(o.targetDir + "/MANARA-Messenger.exe"));
+    QVERIFY(QFileInfo::exists(o.targetDir + "/manara.rcc"));
+  }
   void windowsPathRules() {
     // checked on every OS: this is the rule that failed on Windows ("/" was accepted)
     QVERIFY(!isWindowsStylePathOk("/"));

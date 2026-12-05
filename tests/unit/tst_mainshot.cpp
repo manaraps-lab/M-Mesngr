@@ -43,6 +43,19 @@ private slots:
         img.save(dir + QString("/main_%1.png").arg(mode));
     }
   }
+  void messageAlertClickOpensThatChat() {
+    User me;
+    me.id = "me"; me.name = "Me"; me.status = "available"; me.avatar = 0; me.caps = 0;
+    QList<Group> groups;
+    groups << Group(GRP_DEFAULT_ID, "General");
+    lmcMainWindow w;
+    w.init(&me, &groups, true);
+    QString opened;
+    connect(&w, &lmcMainWindow::chatStarting, this, [&](QString* id) { opened = *id; });
+    w.showMessageAlert("u7", "Sara");
+    QMetaObject::invokeMethod(&w, "trayMessage_clicked");
+    QCOMPARE(opened, QStringLiteral("u7"));
+  }
 };
 QTEST_MAIN(TstMainShot)
 #include "tst_mainshot.moc"

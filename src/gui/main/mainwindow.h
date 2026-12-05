@@ -65,6 +65,8 @@ public:
   void settingsChanged(bool init = false);
   void showTrayMessage(TrayMessageType type, QString szMessage, QString szTitle = QString(), TrayMessageIcon icon = TMI_Info);
   QList<QTreeWidgetItem*> getContactsList(void);
+  //  Balloon "New message from X" (no text, for privacy); clicking it opens that chat.
+  void showMessageAlert(const QString& userId, const QString& name);
 
 signals:
   void appExiting(void);
@@ -74,6 +76,8 @@ signals:
   void showTransfers(void);
   void showHistory(void);
   void showSettings(void);
+  void deviceAddressAdded(const QString& address);
+  void verifyIdentityRequested(const QString& userId);
   void appearanceToggled(void);
   void showHelp(QRect* pRect);
   void showUpdate(QRect* pRect);
@@ -108,6 +112,8 @@ private slots:
   void trayMessage_clicked(void);
   void tvUserList_itemActivated(QTreeWidgetItem* pItem, int column);
   void diagnosticsAction_triggered(void);
+  void findDeviceAction_triggered(void);
+  void appLockAction_triggered(void);
   void tvUserList_itemContextMenu(QTreeWidgetItem* pItem, QPoint& pos);
   void tvUserList_itemDragDropped(QTreeWidgetItem* pItem);
   void tvUserList_currentItemChanged(QTreeWidgetItem* pCurrent, QTreeWidgetItem* pPrevious);
@@ -195,6 +201,7 @@ private:
   bool shuttingDown;
   lmcSoundPlayer* pSoundPlayer;
   TrayMessageType lastTrayMessageType;
+  QString lastAlertPeer;
   QActionGroup* statusGroup;
   QAction* chatRoomAction;
   QAction* publicChatAction;
@@ -207,6 +214,8 @@ private:
   QAction* updateAction;
   QAction* aboutAction;
   QAction* diagnosticsAction;
+  QAction* findDeviceAction;
+  QAction* appLockAction;
   QAction* trayShowAction;
   QAction* trayStatusAction;
   QAction* trayHistoryAction;

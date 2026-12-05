@@ -255,6 +255,7 @@ enum TrayMessageType {
   TM_Status,
   TM_Transfer,
   TM_Minimize,
+  TM_Message,
   TM_Max
 };
 enum TrayMessageIcon {

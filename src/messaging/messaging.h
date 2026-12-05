@@ -128,6 +128,8 @@ public:
   void init(XmlMessage* pInitParams);
   void start(void);
   void update(void);
+  void addDiscoveryTarget(const QString& address);
+  QString safetyCode(const QString& userId);   // empty when no key exchange has happened with that user yet
   void stop(void);
   bool isConnected(void);
   bool canReceive(void);

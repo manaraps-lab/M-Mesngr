@@ -7,6 +7,8 @@
 #include "application.h"
 #include "core/uidefinitions.h"
 #include <QMessageBox>
+#include <QInputDialog>
+#include "core/applock.h"
 #include <QSet>
 #include <QTranslator>
 #include <QTimer>
@@ -61,6 +63,24 @@ lmcCore::lmcCore(void) {
   connect(pMainWindow, &lmcMainWindow::showTransfers, this, &lmcCore::showTransfers);
   connect(pMainWindow, &lmcMainWindow::showHistory, this, &lmcCore::showHistory);
   connect(pMainWindow, &lmcMainWindow::showSettings, this, &lmcCore::showSettings);
+  connect(pMainWindow, &lmcMainWindow::deviceAddressAdded, pMessaging, &lmcMessaging::addDiscoveryTarget);
+  connect(pMainWindow, &lmcMainWindow::verifyIdentityRequested, this, [this](const QString& userId) {
+    QString id = userId;
+    User* u = pMessaging->getUser(&id);
+    const QString code = pMessaging->safetyCode(userId);
+    const QString name = u ? u->name : userId;
+    if(code.isEmpty()) {
+      QMessageBox::information(pMainWindow, lmcStrings::appName(),
+                               tr("No secure session with %1 yet. Send them a message first, then try again.").arg(name));
+      return;
+    }
+    QMessageBox box(QMessageBox::Information, tr("Verify identity"),
+                    tr("Safety code with %1:").arg(name) + QStringLiteral("\n\n") + code + QStringLiteral("\n\n") +
+                        tr("Ask them to open the same screen and read their code to you, in person or by phone. If it matches "
+                           "exactly, nobody is between you. If it differs, do not trust this chat."),
+                    QMessageBox::Ok, pMainWindow);
+    box.exec();
+  });
   connect(pMainWindow, &lmcMainWindow::appearanceToggled, this, &lmcCore::settingsChanged);
   connect(pMainWindow, &lmcMainWindow::showHelp, this, &lmcCore::showHelp);
   connect(pMainWindow, &lmcMainWindow::showUpdate, this, &lmcCore::showUpdate);
@@ -246,6 +266,26 @@ void lmcCore::init(const QString& szCommandArgs) {
 
 bool lmcCore::start(void) {
   qCInfo(lmcApp(), "Application started");
+  //  Optional start-up password: five tries, then the program closes.
+  {
+    const QString record = pSettings->value(IDS_APPLOCK).toString();
+    if(!record.isEmpty()) {
+      bool unlocked = false;
+      for(int attempt = 0; attempt < 5 && !unlocked; attempt++) {
+        bool ok = false;
+        const QString pw = QInputDialog::getText(nullptr, lmcStrings::appName(),
+                                                 attempt == 0 ? tr("Password:") : tr("Wrong password. Try again:"),
+                                                 QLineEdit::Password, QString(), &ok);
+        if(!ok)
+          break;
+        unlocked = AppLock::verify(pw, record);
+      }
+      if(!unlocked) {
+        stop();
+        return false;
+      }
+    }
+  }
   // Shown only now: every window is initialised, so the event loop inside the
   // dialog can safely deliver pending events (language change) to them.
   const QString welcomeName = showWelcomeIfFirstRun(pSettings);
@@ -865,6 +905,7 @@ void lmcCore::routeMessage(MessageType type, QString* lpszUserId, XmlMessage* pM
           if(needsNotice)
             showChatWindow(chatWindows[index], messageTop, needsNotice);
           noteIncomingForBadge(chatWindows[index], type, lpszUserId, pMessage);
+          alertIfInactive(chatWindows[index], type, lpszUserId);
           windowExists = true;
           break;
         }
@@ -881,7 +922,17 @@ void lmcCore::routeMessage(MessageType type, QString* lpszUserId, XmlMessage* pM
     if(needsNotice)
       showChatWindow(chatWindows.last(), messageTop, needsNotice);
     noteIncomingForBadge(chatWindows.last(), type, lpszUserId, pMessage);
+    alertIfInactive(chatWindows.last(), type, lpszUserId);
   }
+}
+
+//  A new one-to-one message while its window is not in front: show the (text-free) balloon.
+void lmcCore::alertIfInactive(lmcChatWindow* window, MessageType type, QString* lpszUserId) {
+  if(type != MT_Message || !lpszUserId || !window || window->isActiveWindow())
+    return;
+  User* user = pMessaging->getUser(lpszUserId);
+  if(user && pMainWindow)
+    pMainWindow->showMessageAlert(user->id, user->name);
 }
 
 void lmcCore::routeGroupMessage(MessageType type, QString* lpszUserId, XmlMessage* pMessage) {

@@ -3,6 +3,9 @@
 // Copyright (c) 2026 LAN Messenger.
 #include "core/arabictext.h"
 #include "mainwindow.h"
+#include "connectiondialog.h"
+#include "core/applock.h"
+#include <QInputDialog>
 #include "core/mute.h"
 #include "core/diagnostics.h"
 #include <QFileDialog>
@@ -500,6 +503,7 @@ void lmcMainWindow::showTrayMessage(TrayMessageType type, QString szMessage, QSt
   bool showMsg = showSysTray;
 
   switch(type) {
+  case TM_Message:
   case TM_Status:
     if(!showAlert || (pLocalUser->status == "Busy" && noBusyAlert) || (pLocalUser->status == "NoDisturb" && noDNDAlert))
       return;
@@ -610,6 +614,56 @@ void lmcMainWindow::traySettingsAction_triggered(void) {
   emit showSettings();
 }
 
+//  Set, change or remove the start-up password. Changing/removing asks for the current one first.
+void lmcMainWindow::appLockAction_triggered(void) {
+  lmcSettings st;
+  const QString record = st.value(IDS_APPLOCK).toString();
+  if(!record.isEmpty()) {
+    bool ok = false;
+    const QString cur = QInputDialog::getText(this, tr("App lock"), tr("Current password:"), QLineEdit::Password, QString(), &ok);
+    if(!ok)
+      return;
+    if(!AppLock::verify(cur, record)) {
+      QMessageBox::warning(this, tr("App lock"), tr("Wrong password."));
+      return;
+    }
+  }
+  bool ok = false;
+  const QString first = QInputDialog::getText(this, tr("App lock"),
+                                              tr("New password (leave empty to turn the lock off):"),
+                                              QLineEdit::Password, QString(), &ok);
+  if(!ok)
+    return;
+  if(first.isEmpty()) {
+    st.setValue(IDS_APPLOCK, QString());
+    st.sync();
+    QMessageBox::information(this, tr("App lock"), tr("The lock is off."));
+    return;
+  }
+  if(first.size() < 4) {
+    QMessageBox::warning(this, tr("App lock"), tr("The password must be at least 4 characters."));
+    return;
+  }
+  const QString again = QInputDialog::getText(this, tr("App lock"), tr("Type it again:"), QLineEdit::Password, QString(), &ok);
+  if(!ok)
+    return;
+  if(again != first) {
+    QMessageBox::warning(this, tr("App lock"), tr("The two passwords differ."));
+    return;
+  }
+  st.setValue(IDS_APPLOCK, AppLock::makeRecord(first));
+  st.sync();
+  QMessageBox::information(this, tr("App lock"),
+                           tr("The lock is on. The password is asked each time the program starts. It keeps people out of "
+                              "the program window; it does not encrypt your messages or files."));
+}
+
+void lmcMainWindow::findDeviceAction_triggered(void) {
+  lmcConnectionDialog dlg(this);
+  connect(&dlg, &lmcConnectionDialog::addressAdded, this, &lmcMainWindow::deviceAddressAdded);
+  dlg.exec();
+}
+
 void lmcMainWindow::diagnosticsAction_triggered(void) {
   const QString path = QFileDialog::getSaveFileName(this, tr("Save Diagnostics Report..."),
                                                     QStringLiteral("MANARA-diagnostics.txt"), tr("Text files (*.txt)"));
@@ -714,9 +768,21 @@ void lmcMainWindow::trayMessage_clicked(void) {
   case TM_Transfer:
     emit showTransfers();
     break;
+  case TM_Message:
+    if(!lastAlertPeer.isEmpty()) {
+      QString id = lastAlertPeer;
+      emit chatStarting(&id);
+    }
+    break;
   default:
     break;
   }
+}
+
+void lmcMainWindow::showMessageAlert(const QString& userId, const QString& name) {
+  lastAlertPeer = userId;
+  lastTrayMessageType = TM_Message;
+  showTrayMessage(TM_Message, tr("New message from %1").arg(name));
 }
 
 void lmcMainWindow::tvUserList_itemActivated(QTreeWidgetItem* pItem, int column) {
@@ -750,6 +816,7 @@ void lmcMainWindow::tvUserList_itemContextMenu(QTreeWidgetItem* pItem, QPoint& p
     const QString userId = pItem->data(0, IdRole).toString();
     const bool muted = Mute::isMuted(userId);
     QAction* shotAction = fileCap ? pUserMenu->addAction(tr("Send screenshot")) : nullptr;
+    QAction* verifyAction = pUserMenu->addAction(tr("Verify identity..."));
     QAction* muteSep = pUserMenu->addSeparator();
     QAction* muteAction = pUserMenu->addAction(muted ? tr("Unmute notifications") : tr("Mute notifications"));
     QAction* chosen = pUserMenu->exec(pos);
@@ -758,6 +825,8 @@ void lmcMainWindow::tvUserList_itemContextMenu(QTreeWidgetItem* pItem, QPoint& p
       pItem->setData(0, MutedRole, !muted);
       ui.tvUserList->viewport()->update();
     }
+    if(chosen == verifyAction)
+      emit verifyIdentityRequested(userId);
     if(shotAction && chosen == shotAction) {
       QString path = ScreenShot::captureToTemp(this);
       if(!path.isEmpty())
@@ -767,6 +836,8 @@ void lmcMainWindow::tvUserList_itemContextMenu(QTreeWidgetItem* pItem, QPoint& p
       pUserMenu->removeAction(shotAction);
       delete shotAction;
     }
+    pUserMenu->removeAction(verifyAction);
+    delete verifyAction;
     pUserMenu->removeAction(muteAction);
     pUserMenu->removeAction(muteSep);
     delete muteAction;
@@ -972,11 +1043,13 @@ void lmcMainWindow::createBrandBar(void) {
     allMenus->addAction(publicChatAction);
     allMenus->addAction(refreshAction);
     allMenus->addSeparator();
+    allMenus->addAction(appLockAction);
     allMenus->addAction(settingsAction);
     allMenus->addSeparator();
     QMenu* help = allMenus->addMenu(tr("&Help"));
     help->addAction(helpAction);
     help->addAction(updateAction);
+    help->addAction(findDeviceAction);
     help->addAction(diagnosticsAction);
     help->addSeparator();
     help->addAction(aboutAction);
@@ -1074,6 +1147,7 @@ void lmcMainWindow::createMainMenu(void) {
                                               &lmcMainWindow::trayFileAction_triggered,
                                               QIcon(QPixmap(IDR_TRANSFER, "PNG")),
                                               QKeySequence(Qt::CTRL | Qt::Key_J));
+  appLockAction = ActionHelper::createAction(pToolsMenu, "App &Lock...", this, &lmcMainWindow::appLockAction_triggered);
   pToolsMenu->addSeparator();
   settingsAction = ActionHelper::createAction(pToolsMenu, "&Preferences", this,
                                               &lmcMainWindow::traySettingsAction_triggered,
@@ -1084,6 +1158,8 @@ void lmcMainWindow::createMainMenu(void) {
   pHelpMenu->addSeparator();
   updateAction = ActionHelper::createAction(pHelpMenu, "Check for &Updates", this,
                                             &lmcMainWindow::updateAction_triggered);
+  findDeviceAction = ActionHelper::createAction(pHelpMenu, "&Find a Device...", this,
+                                                &lmcMainWindow::findDeviceAction_triggered);
   diagnosticsAction = ActionHelper::createAction(pHelpMenu, "Save &Diagnostics Report...", this,
                                                  &lmcMainWindow::diagnosticsAction_triggered);
   aboutAction = ActionHelper::createAction(pHelpMenu, "&About", this, &lmcMainWindow::trayAboutAction_triggered,
@@ -1270,11 +1346,13 @@ void lmcMainWindow::setUIText(void) {
   historyAction->setText(tr("&History"));
   transferAction->setText(tr("File &Transfers"));
   settingsAction->setText(tr("&Preferences"));
+  appLockAction->setText(tr("App &Lock..."));
   pHelpMenu->setTitle(tr("&Help"));
   helpAction->setText(tr("&Help"));
   updateAction->setText(tr("Check for &Updates..."));
   aboutAction->setText(tr("&About"));
   diagnosticsAction->setText(tr("Save Diagnostics Report..."));
+  findDeviceAction->setText(tr("Find a Device..."));
   QString text = tr("&Show %1");
   trayShowAction->setText(text.arg(lmcStrings::appName()));
   trayStatusAction->setText(tr("&Change Status"));

@@ -11,6 +11,7 @@ set(LMC_RES_DIR ${CMAKE_CURRENT_SOURCE_DIR}/resources)
 
 add_library(lmc_core STATIC
     gui/main/aboutdialog.cpp
+    gui/main/connectiondialog.cpp
     gui/chat/broadcastwindow.cpp
     gui/chat/bubbledelegate.cpp
     gui/chat/anchornavigator.cpp
@@ -82,6 +83,7 @@ add_library(lmc_core STATIC
     gui/widgets/screenshot.h
     gui/main/navrail.h
     gui/main/aboutdialog.h
+    gui/main/connectiondialog.h
     gui/chat/broadcastwindow.h
     gui/chat/bubbledelegate.h
     gui/chat/anchornavigator.h
@@ -252,7 +254,8 @@ if(WIN32)
     message(STATUS "LMC Windows VERSIONINFO: ${LMC_RC_NUMERIC} (${LMC_RC_VERSION_STR})")
     configure_file(app/lmcwin32.rc.in ${CMAKE_CURRENT_BINARY_DIR}/lmcwin32.rc @ONLY)
     target_sources(lmc PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/lmcwin32.rc)
-    set_target_properties(lmc PROPERTIES OUTPUT_NAME lmc)
+    # The program carries the product name everywhere on Windows; "lmc" stays only as the internal CMake target.
+    set_target_properties(lmc PROPERTIES OUTPUT_NAME "MANARA-Messenger")
 elseif(APPLE)
     target_sources(lmc PRIVATE app/lmc.icns)
     set_source_files_properties(app/lmc.icns PROPERTIES
@@ -321,7 +324,7 @@ add_custom_command(
             -o ${LMC_RUNTIME_DIR}/manara.rcc
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/resource.qrc ${LMC_RCC_INPUTS}
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-    COMMENT "Building external resource bundle lmc.rcc"
+    COMMENT "Building external resource bundle manara.rcc"
     VERBATIM
 )
 

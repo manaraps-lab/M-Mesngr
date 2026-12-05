@@ -35,6 +35,7 @@ public:
   void setLocalId(QString* lpszLocalId);
   void sendBroadcast(QString* lpszData);
   void learnSubnets(const QString& csv);
+  bool addDiscoveryTarget(const QString& address);
   void setPeerCompact(const QString& userId, bool compact);
   QString knownSubnets() const;
   void addConnection(QString* lpszUserId, QString* lpszAddress, int nPort = 0);

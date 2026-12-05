@@ -86,6 +86,15 @@ void lmcUdpNetwork::addDiscoveryTargets(void) {
   qCInfo(lmcNetUdp(), "Discovery: %d direct targets added (%d range entries)", added, int(specs.size()));
 }
 
+bool lmcUdpNetwork::addDirectTarget(const QHostAddress& address) {
+  if(address.isNull() || address.protocol() != QAbstractSocket::IPv4Protocol || address == ipAddress ||
+     broadcastList.contains(address))
+    return false;
+  broadcastList.append(address);
+  qCInfo(lmcNetUdp(), "Discovery: direct target %s added by the user", qPrintable(address.toString()));
+  return true;
+}
+
 void lmcUdpNetwork::start(void) {
   //	start receiving datagrams
   canReceive = startReceiving();

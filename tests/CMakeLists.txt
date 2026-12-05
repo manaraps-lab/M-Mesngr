@@ -173,13 +173,29 @@ target_include_directories(tst_discoveryranges PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(tst_discoveryranges PRIVATE Qt6::Network)
 target_link_libraries(tst_transfer PRIVATE Qt6::Network)
 
+# MANARA: message actions in group rooms (ids, per-member fan-out with thread, incoming actions).
+lmc_add_unit_test(roomactions unit/tst_roomactions.cpp ../src/resource.qrc)
+set_tests_properties(roomactions PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# MANARA: "why can't I see this device?" rules (pure logic).
+lmc_add_unit_test(connectiondoctor unit/tst_connectiondoctor.cpp)
+set_tests_properties(connectiondoctor PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# MANARA: find-a-device dialog stores the address and announces it.
+lmc_add_unit_test(connectiondialog unit/tst_connectiondialog.cpp ../src/resource.qrc)
+set_tests_properties(connectiondialog PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# MANARA: safety code for identity verification (pure).
+lmc_add_unit_test(safetycode unit/tst_safetycode.cpp)
+set_tests_properties(safetycode PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# MANARA: optional start-up password (PBKDF2 record).
+lmc_add_unit_test(applock unit/tst_applock.cpp)
+set_tests_properties(applock PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Aggregate for CI: `cmake --build build --target lmc_unit_tests` builds every
 # unit test without listing them in build.yml. This aggregate itself is not
 # part of ALL; the tst_* executables stay in ALL as before. `package-local`
 # stays small because it does not depend on tests, not because of this target.
 get_property(_lmc_unit_test_targets GLOBAL PROPERTY LMC_UNIT_TEST_TARGETS)
 add_custom_target(lmc_unit_tests DEPENDS ${_lmc_unit_test_targets})
-
-# MANARA: message actions in group rooms (ids, per-member fan-out with thread, incoming actions).
-lmc_add_unit_test(roomactions unit/tst_roomactions.cpp ../src/resource.qrc)
-set_tests_properties(roomactions PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

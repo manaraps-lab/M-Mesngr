@@ -25,6 +25,13 @@ private slots:
     QVERIFY2(r.contains("refused") || r.contains("timeout"), qPrintable(r));
     st.remove(IDS_TCPPORT);
   }
+  void reportNeverContainsTheLockHash() {
+    lmcSettings st;
+    st.setValue("Security/AppLock", QStringLiteral("pbkdf2-sha256$150000$AABBCC$DDEEFF"));
+    const QString r = Diagnostics::report();
+    st.remove("Security/AppLock");
+    QVERIFY2(!r.contains("DDEEFF") && !r.contains("pbkdf2"), "lock hash leaked into the report");
+  }
 };
 
 QTEST_MAIN(TstDiagnostics)

@@ -40,6 +40,7 @@ public:
 
   QStringList learnedSubnets(void) const;
   void learnSubnetList(const QString& csv);
+  bool addDirectTarget(const QHostAddress& address);   // runtime: probe this host from now on
   QString knownSubnetList(void) const;
   int scanQueueSize(void) const;
 

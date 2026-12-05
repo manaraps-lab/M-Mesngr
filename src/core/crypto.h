@@ -70,6 +70,7 @@ public:
 
   QByteArray generateRSA(const QString& keyFile = QString());
   QString fingerprint(void) const;
+  QByteArray localPublicKey() const { return publicKey; }
   //  Trust on first use: remembers each peer's key fingerprint in a small file and notes when it changes.
   void setTrustFile(const QString& path);
   bool peerKeyChanged(const QString& userId) const { return changedPeers.contains(userId); }

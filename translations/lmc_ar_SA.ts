@@ -1305,6 +1305,31 @@ File may not exist, or may not be compatible with this version of %2.</source>
 
 %1 لايمكنه استعادة اعداداتك.</translation>
     </message>
+
+    <message>
+        <source>Password:</source>
+        <translation>كلمة المرور:</translation>
+    </message>
+    <message>
+        <source>Wrong password. Try again:</source>
+        <translation>كلمة المرور خاطئة. حاول مرة أخرى:</translation>
+    </message>
+    <message>
+        <source>No secure session with %1 yet. Send them a message first, then try again.</source>
+        <translation>لا توجد جلسة آمنة مع %1 بعد. أرسل له رسالة أولاً ثم حاول مجدداً.</translation>
+    </message>
+    <message>
+        <source>Verify identity</source>
+        <translation>التحقق من الهوية</translation>
+    </message>
+    <message>
+        <source>Safety code with %1:</source>
+        <translation>رمز الأمان مع %1:</translation>
+    </message>
+    <message>
+        <source>Ask them to open the same screen and read their code to you, in person or by phone. If it matches exactly, nobody is between you. If it differs, do not trust this chat.</source>
+        <translation>اطلب منه فتح الشاشة نفسها وقراءة رمزه لك، مباشرة أو هاتفياً. إن تطابق الرمزان تماماً فلا أحد بينكما. وإن اختلفا فلا تثق بهذه المحادثة.</translation>
+    </message>
 </context>
 <context>
     <name>lmcHelpWindow</name>
@@ -1573,6 +1598,59 @@ File may not exist, or may not be compatible with this version of %2.</source>
     <message>
         <source>Send screenshot</source>
         <translation>إرسال لقطة شاشة</translation>
+    </message>
+
+    <message>
+        <source>Find a Device...</source>
+        <translation>البحث عن جهاز...</translation>
+    </message>
+    <message>
+        <source>New message from %1</source>
+        <translation>رسالة جديدة من %1</translation>
+    </message>
+    <message>
+        <source>Verify identity...</source>
+        <translation>التحقق من الهوية...</translation>
+    </message>
+    <message>
+        <source>App &amp;Lock...</source>
+        <translation>&amp;قفل التطبيق...</translation>
+    </message>
+    <message>
+        <source>App lock</source>
+        <translation>قفل التطبيق</translation>
+    </message>
+    <message>
+        <source>Current password:</source>
+        <translation>كلمة المرور الحالية:</translation>
+    </message>
+    <message>
+        <source>Wrong password.</source>
+        <translation>كلمة المرور خاطئة.</translation>
+    </message>
+    <message>
+        <source>New password (leave empty to turn the lock off):</source>
+        <translation>كلمة مرور جديدة (اتركها فارغة لإيقاف القفل):</translation>
+    </message>
+    <message>
+        <source>The lock is off.</source>
+        <translation>تم إيقاف القفل.</translation>
+    </message>
+    <message>
+        <source>The password must be at least 4 characters.</source>
+        <translation>يجب ألا تقل كلمة المرور عن 4 أحرف.</translation>
+    </message>
+    <message>
+        <source>Type it again:</source>
+        <translation>اكتبها مرة أخرى:</translation>
+    </message>
+    <message>
+        <source>The two passwords differ.</source>
+        <translation>كلمتا المرور مختلفتان.</translation>
+    </message>
+    <message>
+        <source>The lock is on. The password is asked each time the program starts. It keeps people out of the program window; it does not encrypt your messages or files.</source>
+        <translation>تم تفعيل القفل. تُطلب كلمة المرور عند كل تشغيل للبرنامج. هو يمنع الآخرين من فتح نافذة البرنامج، ولا يشفّر رسائلك أو ملفاتك.</translation>
     </message>
 </context>
 <context>
@@ -1940,6 +2018,81 @@ File may not exist, or may not be compatible with this version of %2.</source>
     <message>
         <source>Switch to dark mode</source>
         <translation>التحويل إلى الوضع الداكن</translation>
+    </message>
+</context>
+<context>
+    <name>lmcConnectionDialog</name>
+    <message>
+        <source>Find a device</source>
+        <translation>البحث عن جهاز</translation>
+    </message>
+    <message>
+        <source>Type the other device's address (for example 192.168.18.25). On that device you can read it in Settings &gt; Network or with ipconfig.</source>
+        <translation>اكتب عنوان الجهاز الآخر (مثلاً 192.168.18.25). تجده على ذلك الجهاز في إعدادات الشبكة أو بالأمر ipconfig.</translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation>فحص</translation>
+    </message>
+    <message>
+        <source>Add and search</source>
+        <translation>إضافة وبحث</translation>
+    </message>
+    <message>
+        <source>Remember this address and look for the device there</source>
+        <translation>احفظ هذا العنوان وابحث عن الجهاز فيه</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+    <message>
+        <source>Checking...</source>
+        <translation>جارٍ الفحص...</translation>
+    </message>
+    <message>
+        <source>This is not a local network address. Use an address like 192.168.x.x or 10.x.x.x.</source>
+        <translation>هذا ليس عنواناً في شبكة محلية. استخدم عنواناً مثل 192.168.x.x أو 10.x.x.x.</translation>
+    </message>
+    <message>
+        <source>This is the address of this device.</source>
+        <translation>هذا هو عنوان هذا الجهاز نفسه.</translation>
+    </message>
+    <message>
+        <source>This device has no active network connection.</source>
+        <translation>لا يوجد اتصال شبكة فعّال في هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>The device is on the same network as this one.</source>
+        <translation>الجهاز على نفس الشبكة التي عليها هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>The device is on a different network (for example cable vs Wi-Fi). The program does not find it by itself there: press "Add and search".</source>
+        <translation>الجهاز على شبكة مختلفة (مثل الكابل مقابل الواي فاي). لا يجده البرنامج بنفسه هناك: اضغط «إضافة وبحث».</translation>
+    </message>
+    <message>
+        <source>This address is already in the search list.</source>
+        <translation>هذا العنوان موجود أصلاً في قائمة البحث.</translation>
+    </message>
+    <message>
+        <source>The device answered: the connection from here to it works.</source>
+        <translation>ردّ الجهاز: الاتصال من هنا إليه يعمل.</translation>
+    </message>
+    <message>
+        <source>The device is reachable but refused the connection: MANARA Messenger is probably not running there, or it uses another port.</source>
+        <translation>الجهاز متاح لكنه رفض الاتصال: غالباً منارة ماسنجر غير مشغّلة هناك أو تستخدم منفذاً آخر.</translation>
+    </message>
+    <message>
+        <source>No answer. Likely reasons: the device is off, the address is wrong, or its firewall blocks the program (run the installer there, or allow MANARA Messenger in Windows Firewall).</source>
+        <translation>لا يوجد ردّ. الأسباب المحتملة: الجهاز مطفأ، أو العنوان خطأ، أو جداره الناري يمنع البرنامج (شغّل المثبّت هناك أو اسمح لمنارة ماسنجر في جدار حماية ويندوز).</translation>
+    </message>
+    <message>
+        <source>Windows Firewall on this device has no MANARA rule: other devices may not reach you. Reinstall and keep the firewall option ticked.</source>
+        <translation>جدار حماية ويندوز في هذا الجهاز بلا قاعدة لمنارة: قد لا تصل إليك الأجهزة الأخرى. أعد التثبيت مع إبقاء خيار الجدار الناري مفعّلاً.</translation>
+    </message>
+    <message>
+        <source>Added. The program is now looking for the device at %1. It appears in the list within a few seconds if it is running.</source>
+        <translation>تمت الإضافة. يبحث البرنامج الآن عن الجهاز عند %1. سيظهر في القائمة خلال ثوانٍ إن كان مشغّلاً.</translation>
     </message>
 </context>
 </TS>

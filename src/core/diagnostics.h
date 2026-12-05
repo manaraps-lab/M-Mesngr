@@ -130,7 +130,7 @@ inline QString report() {
   t << "\nSettings (people, folders and identifiers omitted):\n";
   lmcSettings s;
   for(const QString& key : s.allKeys()) {
-    static const char* hidden[] = {"name", "id", "pass", "key", "address", "path", "dir", "folder", "mute", "user", "geometry", "state"};
+    static const char* hidden[] = {"name", "id", "pass", "key", "address", "path", "dir", "folder", "mute", "user", "geometry", "state", "lock"};
     bool skip = false;
     for(const char* h : hidden)
       if(key.contains(QLatin1String(h), Qt::CaseInsensitive))

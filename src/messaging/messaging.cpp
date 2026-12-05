@@ -2,6 +2,7 @@
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
 #include "messaging.h"
+#include "core/safetycode.h"
 #include <QTimer>
 #include <QSysInfo>
 #include "network/network.h"
@@ -91,6 +92,18 @@ void lmcMessaging::update(void) {
 
   for(int index = 0; index < userList.count(); index++)
     sendMessage(MT_Ping, &userList[index].id, NULL);
+}
+
+//  A device the user typed in: probe it directly and announce again right away.
+void lmcMessaging::addDiscoveryTarget(const QString& address) {
+  pNetwork->addDiscoveryTarget(address);
+  update();
+}
+
+QString lmcMessaging::safetyCode(const QString& userId) {
+  if(!pNetwork || !pNetwork->crypto())
+    return QString();
+  return SafetyCode::compute(pNetwork->crypto()->localPublicKey(), pNetwork->crypto()->peerPublicKey(userId));
 }
 
 void lmcMessaging::stop(void) {
