@@ -8,6 +8,9 @@
 #include "core/uidefinitions.h"
 #include "core/lmccategories.h"
 #include "core/lmclogging.h"
+#include "core/crashguard.h"
+#include "core/userdatapaths.h"
+#include "core/settings.h"
 #include <QFile>
 #include <QGuiApplication>
 #include <QStyleHints>
@@ -191,6 +194,21 @@ int lmcRunApplication(int argc, char* argv[],
   application.loadTranslations(StdLocation::sysLangDir());
   application.loadTranslations(StdLocation::userLangDir());
 
+  //  A restore chosen in the last run is applied now, before the database or the settings are opened.
+  {
+    lmcSettings settings;
+    QString restoreError;
+    const int restored = UserBackup::applyPending(UserDataPaths::pendingDir(), UserDataPaths::sources(settings.fileName()),
+                                                  &restoreError);
+    if(!restoreError.isEmpty())
+      QMessageBox::warning(nullptr, IDA_TITLE,
+                           QCoreApplication::translate("Backup", "Some data could not be restored. Your previous data was kept. (%1)")
+                             .arg(restoreError));
+    else if(restored > 0)
+      QMessageBox::information(nullptr, IDA_TITLE,
+                               QCoreApplication::translate("Backup", "Your data was restored from the backup. The data it replaced was kept beside it in a folder ending with \".before-restore\"."));
+  }
+
   lmcCore core;
   //	handle command line args if this is first instance
   //	some args are handled when the application is initializing
@@ -220,6 +238,12 @@ int lmcRunApplication(int argc, char* argv[],
   // Test hook: the test binary starts its agent server here.
   if(preExecHook)
     preExecHook(application);
+
+  // First instance only (a second instance returned above): remember whether the previous run ended badly.
+  CrashGuard::install(StdLocation::logDir());
+  QObject::connect(&application, &QCoreApplication::aboutToQuit, []() { CrashGuard::markCleanExit(); });
+  if(CrashGuard::previousRunEndedBadly())
+    qCWarning(lmcApp(), "Startup: the previous run did not exit cleanly");
 
   QObject::connect(&application, &Application::messageReceived, &core, &lmcCore::receiveRemoteMessage);
   QObject::connect(&application, &QCoreApplication::aboutToQuit, &core, &lmcCore::aboutToExit);

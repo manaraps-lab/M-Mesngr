@@ -54,6 +54,10 @@
 #include "gui/main/globalhotkey.h"
 #include "gui/main/voicerecorder.h"
 #include "core/voicenote.h"
+#include "core/appfont.h"
+#include "core/userdatapaths.h"
+#include <QFileDialog>
+#include <QActionGroup>
 #include <QClipboard>
 #include <QDialog>
 #include <QGuiApplication>
@@ -112,8 +116,14 @@ lmcMainWindow::lmcMainWindow(QWidget* parent, Qt::WindowFlags flags)
     hint->setObjectName("chatPlaceholderText");
     hint->setAlignment(Qt::AlignCenter);
     hint->setWordWrap(true);
+    overviewLabel = new QLabel(chatPlaceholder);
+    overviewLabel->setObjectName("chatPlaceholderOverview");
+    overviewLabel->setAlignment(Qt::AlignCenter);
+    overviewLabel->setWordWrap(true);
     pl->addWidget(logo);
     pl->addWidget(hint);
+    pl->addSpacing(10);
+    pl->addWidget(overviewLabel);
     pl->addStretch(1);
   }
   chatStack->addWidget(chatPlaceholder);
@@ -169,6 +179,7 @@ void lmcMainWindow::init(User* pLocalUser, QList<Group>* pGroupList, bool connec
   if(GlobalHotkey::isSupported() && !hotkey->registerScreenshotKey())
     qWarning("screenshot hotkey Ctrl+Alt+S could not be registered");
 
+  applyUserCardDirection();
   ui.tvUserList->setIconSize(QSize(16, 16));
   ui.tvUserList->setProperty("sidebarStyle", true);
   ui.tvUserList->header()->setSectionsMovable(false);
@@ -474,6 +485,7 @@ void lmcMainWindow::connectionStateChanged(bool connected) {
 
   bConnected = connected;
   setTrayTooltip();
+  updateOverview();
 }
 
 void lmcMainWindow::settingsChanged(bool init) {
@@ -601,6 +613,9 @@ void lmcMainWindow::changeEvent(QEvent* pEvent) {
     break;
   case QEvent::LanguageChange:
     setUIText();
+    break;
+  case QEvent::LayoutDirectionChange:
+    applyUserCardDirection();
     break;
   default:
     break;
@@ -916,7 +931,7 @@ void lmcMainWindow::sendVoiceNote(const QString& userId) {
 }
 
 void lmcMainWindow::screenshotHotkey_triggered(void) {
-  const QString path = ScreenShot::captureToTemp(this);
+  const QString path = ScreenShot::captureRegionToTemp(this);
   if(path.isEmpty())
     return;
   QGuiApplication::clipboard()->setImage(QImage(path));
@@ -955,6 +970,9 @@ void lmcMainWindow::tvUserList_currentItemChanged(QTreeWidgetItem* pCurrent, QTr
   bool bEnabled = (pCurrent && pCurrent->data(0, TypeRole).toString().compare("User") == 0);
   toolChatAction->setEnabled(bEnabled);
   toolFileAction->setEnabled(bEnabled);
+  const QString hintText = bEnabled ? QString() : tr("Select a person first");
+  toolChatAction->setToolTip(hintText);
+  toolFileAction->setToolTip(hintText);
 }
 
 void lmcMainWindow::groupAddAction_triggered(void) {
@@ -1078,8 +1096,7 @@ void lmcMainWindow::txtNote_lostFocus(void) {
 void lmcMainWindow::createBrandBar(void) {
   QWidget* bar = new QWidget(this);
   bar->setObjectName("brandBar");
-  // The brand lockup always reads "MANARA Messenger" left to right, in any UI language.
-  bar->setLayoutDirection(Qt::LeftToRight);
+  // The brand lockup follows the UI direction: Arabic reads "منارة ماسنجر" from the right.
   QHBoxLayout* row = new QHBoxLayout(bar);
   row->setContentsMargins(4, 2, 4, 2);
   row->setSpacing(8);
@@ -1089,9 +1106,9 @@ void lmcMainWindow::createBrandBar(void) {
   mark->setPixmap(QIcon(IDR_APPICON).pixmap(QSize(28, 28)));
   mark->setFixedSize(28, 28);
 
-  QLabel* name = new QLabel(QStringLiteral("MANARA"), bar);
+  QLabel* name = new QLabel(tr("MANARA"), bar);
   name->setObjectName("brandName");
-  QLabel* sub = new QLabel(QStringLiteral("Messenger"), bar);
+  QLabel* sub = new QLabel(tr("Messenger"), bar);
   sub->setObjectName("brandSub");
 
   row->addWidget(mark);
@@ -1135,6 +1152,10 @@ void lmcMainWindow::createBrandBar(void) {
     allMenus->addAction(refreshAction);
     allMenus->addSeparator();
     allMenus->addAction(appLockAction);
+    allMenus->addAction(backupAction);
+    allMenus->addAction(restoreAction);
+    if(textSizeMenu)
+      allMenus->addMenu(textSizeMenu);
     allMenus->addAction(settingsAction);
     allMenus->addSeparator();
     QMenu* help = allMenus->addMenu(tr("&Help"));
@@ -1184,7 +1205,96 @@ void lmcMainWindow::createSearchAndEmptyState(void) {
   updateEmptyState();
 }
 
+void lmcMainWindow::createTextSizeMenu(void) {
+  textSizeMenu = pToolsMenu->addMenu(tr("&Text size"));
+  QActionGroup* group = new QActionGroup(textSizeMenu);
+  group->setExclusive(true);
+  lmcSettings settings;
+  const int current = AppFont::clampPercent(settings.value("Appearance/FontScalePct", AppFont::kDefaultPercent).toInt());
+  for(const QString& c : AppFont::choices()) {
+    const int pct = c.toInt();
+    QAction* a = textSizeMenu->addAction(QStringLiteral("%1%").arg(pct));
+    a->setCheckable(true);
+    a->setActionGroup(group);
+    a->setChecked(pct == current);
+    connect(a, &QAction::triggered, this, [pct]() {
+      lmcSettings s;
+      s.setValue("Appearance/FontScalePct", pct, AppFont::kDefaultPercent);
+      s.sync();
+      AppFont::apply(pct);
+    });
+  }
+}
+
+void lmcMainWindow::backupAction_triggered(void) {
+  const QString dest = QFileDialog::getExistingDirectory(this, tr("Choose where to save the backup"));
+  if(dest.isEmpty())
+    return;
+  lmcSettings settings;
+  settings.sync();
+  QString out, err;
+  if(UserBackup::create(UserDataPaths::sources(settings.fileName()), dest, &out, &err))
+    QMessageBox::information(this, lmcStrings::appName(),
+                             tr("Backup saved in:\n%1\n\nIt holds your settings, identity keys and chat history.").arg(QDir::toNativeSeparators(out)));
+  else
+    QMessageBox::warning(this, lmcStrings::appName(), tr("The backup could not be created. (%1)").arg(err));
+}
+
+void lmcMainWindow::restoreAction_triggered(void) {
+  const QString dir = QFileDialog::getExistingDirectory(this, tr("Choose the backup folder (MANARA-backup-...)"));
+  if(dir.isEmpty())
+    return;
+  if(!UserBackup::isBackup(dir)) {
+    QMessageBox::warning(this, lmcStrings::appName(), tr("That folder is not a MANARA backup."));
+    return;
+  }
+  if(QMessageBox::warning(this, lmcStrings::appName(),
+                          tr("Restoring replaces your current settings, keys and chat history with the backup. "
+                             "Your current data is kept beside it in a folder ending with \".before-restore\".\n\n"
+                             "The program will close now and apply the restore the next time you start it. Continue?"),
+                          QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+    return;
+  QString err;
+  if(!UserBackup::stage(dir, UserDataPaths::pendingDir(), &err)) {
+    QMessageBox::warning(this, lmcStrings::appName(), tr("The backup could not be prepared. Nothing was changed. (%1)").arg(err));
+    return;
+  }
+  trayExitAction_triggered();
+}
+
+void lmcMainWindow::updateOverview(void) {
+  if(!overviewLabel)
+    return;
+  int users = 0;
+  for(int i = 0; i < ui.tvUserList->topLevelItemCount(); i++)
+    users += ui.tvUserList->topLevelItem(i)->childCount();
+  QString line = !bConnected ? tr("Not connected to the network")
+                             : (users == 0 ? tr("No one is online yet") : tr("%n person(s) online", "", users));
+  if(GlobalHotkey::isSupported())
+    line += QStringLiteral("<br/>") + tr("Tip: press Ctrl+Alt+S anywhere to take a screenshot").toHtmlEscaped();
+  overviewLabel->setTextFormat(Qt::RichText);
+  overviewLabel->setText(line);
+}
+
+//  The avatar sits at the start edge of the user card and the status button at the end edge, in either direction.
+void lmcMainWindow::applyUserCardDirection(void) {
+  QWidget* card = ui.btnAvatar->parentWidget();
+  QHBoxLayout* row = card ? qobject_cast<QHBoxLayout*>(card->layout()) : nullptr;
+  if(!row)
+    return;
+  const bool wantMirrored = (layoutDirection() == Qt::RightToLeft);
+  if(wantMirrored == userCardMirrored)
+    return;
+  QList<QLayoutItem*> items;
+  while(row->count())
+    items.append(row->takeAt(0));
+  for(int i = items.size() - 1; i >= 0; i--)
+    row->addItem(items[i]);
+  userCardMirrored = wantMirrored;
+}
+
 void lmcMainWindow::updateEmptyState(void) {
+  updateOverview();
   if(!lblEmpty)
     return;
   int users = 0;
@@ -1239,6 +1349,9 @@ void lmcMainWindow::createMainMenu(void) {
                                               QIcon(QPixmap(IDR_TRANSFER, "PNG")),
                                               QKeySequence(Qt::CTRL | Qt::Key_J));
   appLockAction = ActionHelper::createAction(pToolsMenu, "App &Lock...", this, &lmcMainWindow::appLockAction_triggered);
+  createTextSizeMenu();
+  backupAction = ActionHelper::createAction(pToolsMenu, "&Back up my data...", this, &lmcMainWindow::backupAction_triggered);
+  restoreAction = ActionHelper::createAction(pToolsMenu, "&Restore from backup...", this, &lmcMainWindow::restoreAction_triggered);
   pToolsMenu->addSeparator();
   settingsAction = ActionHelper::createAction(pToolsMenu, "&Preferences", this,
                                               &lmcMainWindow::traySettingsAction_triggered,
@@ -1400,6 +1513,9 @@ void lmcMainWindow::createToolBar(void) {
   QToolButton* btnChatRoom = qobject_cast<QToolButton*>(pToolBar->widgetForAction(toolChatRoomAction));
   QToolButton* btnPublicChat = qobject_cast<QToolButton*>(pToolBar->widgetForAction(toolPublicChatAction));
   Q_ASSERT(btnStatus && btnChat && btnFile && btnBroadcast && btnChatRoom && btnPublicChat);
+  //  Broadcast and new room are on the navigation rail: no duplicates in the bottom bar.
+  toolBroadcastAction->setVisible(false);
+  toolChatRoomAction->setVisible(false);
   // Equal-width tabs that share the bar; nothing is pushed into the overflow menu.
   for(QToolButton* b : {btnChat, btnFile, btnBroadcast, btnChatRoom, btnPublicChat}) {
     b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
@@ -1438,6 +1554,10 @@ void lmcMainWindow::setUIText(void) {
   transferAction->setText(tr("File &Transfers"));
   settingsAction->setText(tr("&Preferences"));
   appLockAction->setText(tr("App &Lock..."));
+  backupAction->setText(tr("&Back up my data..."));
+  restoreAction->setText(tr("&Restore from backup..."));
+  if(textSizeMenu)
+    textSizeMenu->setTitle(tr("&Text size"));
   pHelpMenu->setTitle(tr("&Help"));
   helpAction->setText(tr("&Help"));
   updateAction->setText(tr("Check for &Updates..."));

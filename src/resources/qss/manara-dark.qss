@@ -187,3 +187,14 @@ QFrame#pinnedBar QPushButton { color: #9AA6C4; border: none; background: transpa
 QFrame#composerModeBar { background: #1B2A52; border: none; border-top: 1px solid #263050; }
 QLabel#composerModeLabel { color: #EAF0FF; background: transparent; }
 QFrame#composerModeBar QPushButton { color: #9AA6C4; border: none; background: transparent; }
+
+/* Note field on the blue panel and disabled bottom tabs: readable, not faint */
+QWidget#wgtSidebar QLineEdit#txtNote { placeholder-text-color: #C5D0EE; }
+QWidget#wgtToolBar QToolButton:disabled { color: #7C86A2; }
+QLabel#chatPlaceholderOverview { color: #5B6785; font-size: 10pt; }
+
+/* Popup menus: wider, disabled entries readable, icon breathing room */
+QMenu { min-width: 200px; }
+QMenu::item:disabled { color: #6F7BA6; background: transparent; }
+QMenu::icon { padding-left: 6px; padding-right: 6px; }
+QMenu::item { min-height: 22px; }

@@ -197,6 +197,26 @@ set_tests_properties(applock PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 lmc_add_unit_test(voicenote unit/tst_voicenote.cpp)
 set_tests_properties(voicenote PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# MANARA: application font / text size maths.
+lmc_add_unit_test(appfont unit/tst_appfont.cpp)
+set_tests_properties(appfont PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# MANARA: crash marker / crash notes.
+lmc_add_unit_test(crashguard unit/tst_crashguard.cpp)
+set_tests_properties(crashguard PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# MANARA: region selector geometry.
+lmc_add_unit_test(regionselector unit/tst_regionselector.cpp)
+set_tests_properties(regionselector PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# MANARA: @mention matching.
+lmc_add_unit_test(mention unit/tst_mention.cpp)
+set_tests_properties(mention PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# MANARA: user data backup / restore (temp folders only).
+lmc_add_unit_test(userbackup unit/tst_userbackup.cpp)
+set_tests_properties(userbackup PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Aggregate for CI: `cmake --build build --target lmc_unit_tests` builds every
 # unit test without listing them in build.yml. This aggregate itself is not
 # part of ALL; the tst_* executables stay in ALL as before. `package-local`

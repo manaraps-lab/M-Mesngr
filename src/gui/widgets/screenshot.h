@@ -12,6 +12,8 @@ namespace ScreenShot {
 
 //  File name pattern "MANARA-screenshot-yyyyMMdd-HHmmss.png". Empty string on failure.
 QString captureToTemp(QWidget* hideWhileCapturing);
+//  Same, but the user drags a rectangle on the picture first. Empty string when cancelled.
+QString captureRegionToTemp(QWidget* hideWhileCapturing);
 QString fileNameFor(const QString& stamp);
 
 }  // namespace ScreenShot

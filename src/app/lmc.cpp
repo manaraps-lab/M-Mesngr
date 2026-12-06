@@ -2,6 +2,7 @@
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
 #include "lmc.h"
+#include "core/appfont.h"
 #include <QPointer>
 #include "core/mute.h"
 #include "application.h"
@@ -337,6 +338,7 @@ void lmcCore::loadSettings(void) {
   lang = pSettings->value(IDS_LANGUAGE, IDS_LANGUAGE_DEFAULT).toString();
   Application::setLanguage(lang);
   Application::setLayoutDirection(tr("LAYOUT_DIRECTION") == RTL_LAYOUT ? Qt::RightToLeft : Qt::LeftToRight);
+  AppFont::apply(pSettings->value("Appearance/FontScalePct", AppFont::kDefaultPercent).toInt());
   messageTop = pSettings->value(IDS_MESSAGETOP, IDS_MESSAGETOP_VAL).toBool();
   pubMessagePop = pSettings->value(IDS_PUBMESSAGEPOP, IDS_PUBMESSAGEPOP_VAL).toBool();
   refreshTime = pSettings->value(IDS_REFRESHTIME, IDS_REFRESHTIME_VAL).toInt() * 1000;

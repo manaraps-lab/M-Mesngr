@@ -536,6 +536,8 @@ bool lmcChatWindow::eventFilter(QObject* pObject, QEvent* pEvent) {
   }
   if(pEvent->type() == QEvent::KeyPress) {
     QKeyEvent* pKeyEvent = static_cast<QKeyEvent*>(pEvent);
+    if(pObject == ui.txtMessage && pKeyEvent->matches(QKeySequence::Paste) && pasteImageAsFile())
+      return true;
     if(pObject == ui.txtMessage) {
       if(pKeyEvent->key() == Qt::Key_Return || pKeyEvent->key() == Qt::Key_Enter) {
         bool keyMod = ((pKeyEvent->modifiers() & Qt::ControlModifier) == Qt::ControlModifier);
@@ -749,6 +751,28 @@ void lmcChatWindow::btnFolder_clicked(void) {
     pSettings->setValue(IDS_OPENPATH, QFileInfo(path).absolutePath());
     sendFolder(&path);
   }
+}
+
+//  Ctrl+V with a picture (and no text or files) on the clipboard sends the picture as a PNG file.
+bool lmcChatWindow::pasteImageAsFile(void) {
+  const QMimeData* mime = QGuiApplication::clipboard()->mimeData();
+  if(!mime || !mime->hasImage() || mime->hasText() || mime->hasUrls())
+    return false;
+  if((peerCaps.value(peerId) & UC_File) != UC_File)
+    return false;
+  const QImage image = qvariant_cast<QImage>(mime->imageData());
+  if(image.isNull())
+    return false;
+  const QString path = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
+                         .filePath(QStringLiteral("MANARA-image-") +
+                                   QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss")) +
+                                   QStringLiteral(".png"));
+  if(!image.save(path, "PNG"))
+    return false;
+  QMimeData tmp;
+  tmp.setUrls(QList<QUrl>() << QUrl::fromLocalFile(path));
+  handleFileDrop(&tmp);
+  return true;
 }
 
 void lmcChatWindow::btnScreenshot_clicked(void) {

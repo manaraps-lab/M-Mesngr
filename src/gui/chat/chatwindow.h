@@ -65,6 +65,7 @@ signals:
 
 protected:
   bool eventFilter(QObject* pObject, QEvent* pEvent);
+  bool pasteImageAsFile(void);
   void changeEvent(QEvent* pEvent);
   void closeEvent(QCloseEvent* pEvent);
   void dragEnterEvent(QDragEnterEvent* pEvent);

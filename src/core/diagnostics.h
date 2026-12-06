@@ -20,6 +20,8 @@
 #include "discoveryranges.h"
 #include <QCoreApplication>
 #include "lmclogging.h"
+#include "crashguard.h"
+#include "stdlocation.h"
 #include "settings.h"
 
 namespace Diagnostics {
@@ -104,7 +106,10 @@ inline QString report() {
   t << "OS: " << QSysInfo::prettyProductName() << " (" << QSysInfo::currentCpuArchitecture() << ")\n";
   t << "System colour scheme: "
     << (QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark ? "dark" : "light") << "\n";
-  t << "Log file: " << (LmcLogging::fileName().isEmpty() ? QStringLiteral("off") : LmcLogging::fileName()) << "\n\n";
+  t << "Log file: " << (LmcLogging::fileName().isEmpty() ? QStringLiteral("off") : LmcLogging::fileName()) << "\n";
+  t << "Previous run exited cleanly: " << (CrashGuard::previousRunEndedBadly() ? "no" : "yes") << "\n";
+  const QStringList crashes = CrashGuard::recentCrashNotes(StdLocation::logDir());
+  t << "Recorded crashes: " << (crashes.isEmpty() ? QStringLiteral("none") : QStringLiteral("\n  ") + crashes.join(QStringLiteral("\n  "))) << "\n\n";
 
   t << "Discovery ranges file (next to the program): " << QCoreApplication::applicationDirPath() << "/networks.txt\n";
   t << "Discovery ranges file (per user): " << DiscoveryRanges::userFilePath() << "\n";

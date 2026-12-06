@@ -163,6 +163,14 @@ private:
   class NavRail* navRail = nullptr;
   QWidget* chatPlaceholder = nullptr;
   QLabel* chatHint = nullptr;
+  QLabel* overviewLabel = nullptr;
+  bool userCardMirrored = false;
+  void applyUserCardDirection(void);
+  void createTextSizeMenu(void);
+  void backupAction_triggered(void);
+  void restoreAction_triggered(void);
+  QMenu* textSizeMenu = nullptr;
+  void updateOverview(void);
   void setUnread(const QString& userId, int count);
   int unreadOf(const QString& userId);
   lmcSettings* pSettings;
@@ -219,6 +227,8 @@ private:
   QAction* diagnosticsAction;
   QAction* findDeviceAction;
   QAction* appLockAction;
+  QAction* backupAction = nullptr;
+  QAction* restoreAction = nullptr;
   QAction* trayShowAction;
   QAction* trayStatusAction;
   QAction* trayHistoryAction;

@@ -66,6 +66,7 @@ add_library(lmc_core STATIC
     network/tcpnetwork.cpp
     core/theme.cpp
     core/lmclogging.cpp
+    core/crashguard.cpp
     gui/files/transferlistview.cpp
     gui/files/transferwindow.cpp
     network/udpnetwork.cpp
@@ -81,8 +82,10 @@ add_library(lmc_core STATIC
     messaging/relaystore.cpp
     gui/chat/chatactions.cpp
     gui/widgets/screenshot.cpp
+    gui/widgets/regionselector.cpp
     gui/widgets/actionhelper.h
     gui/widgets/screenshot.h
+    gui/widgets/regionselector.h
     gui/main/navrail.h
     gui/main/aboutdialog.h
     gui/main/connectiondialog.h
@@ -143,6 +146,9 @@ add_library(lmc_core STATIC
     core/theme.h
     core/lmccategories.h
     core/lmclogging.h
+    core/crashguard.h
+    core/appfont.h
+    core/voicenote.h
     gui/files/transferlistview.h
     gui/files/transferwindow.h
     core/uidefinitions.h

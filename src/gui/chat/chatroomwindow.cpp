@@ -2,6 +2,8 @@
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
 #include "chatroomwindow.h"
+#include "core/mention.h"
+#include <QApplication>
 #include <QLabel>
 #include <QFrame>
 #include <QPushButton>
@@ -416,8 +418,13 @@ void lmcChatRoomWindow::receiveMessage(MessageType type, QString* lpszUserId, Xm
     appendMessageLog(type, lpszUserId, &senderName, pMessage);
     if(isHidden() || !isActiveWindow()) {
       pSoundPlayer->play(SE_NewMessage);
-      title = tr("%1 says...");
+      //  "@name" in the text: the title says so and the taskbar button flashes
+      const bool mentioned = senderId != localId &&
+                             Mention::mentions(pMessage->data(XN_MESSAGE), pLocalUser ? pLocalUser->name : localName);
+      title = mentioned ? tr("%1 mentioned you...") : tr("%1 says...");
       setWindowTitle(title.arg(senderName));
+      if(mentioned)
+        QApplication::alert(this, 0);
     }
     break;
   case MT_Avatar:

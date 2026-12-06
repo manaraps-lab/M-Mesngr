@@ -1000,6 +1000,10 @@
         <translation>%1 يقول...</translation>
     </message>
     <message>
+        <source>%1 mentioned you...</source>
+        <translation>%1 ذكرك...</translation>
+    </message>
+    <message>
         <source>Select Font</source>
         <translation>اختيار الخط</translation>
     </message>
@@ -1600,6 +1604,87 @@ File may not exist, or may not be compatible with this version of %2.</source>
         <translation>إرسال لقطة شاشة</translation>
     </message>
     <message>
+        <source>Not connected to the network</source>
+        <translation>غير متصل بالشبكة</translation>
+    </message>
+    <message>
+        <source>&amp;Back up my data...</source>
+        <translation>&amp;نسخ بياناتي احتياطيًا...</translation>
+    </message>
+    <message>
+        <source>&amp;Restore from backup...</source>
+        <translation>&amp;استعادة من نسخة احتياطية...</translation>
+    </message>
+    <message>
+        <source>Choose where to save the backup</source>
+        <translation>اختر مكان حفظ النسخة الاحتياطية</translation>
+    </message>
+    <message>
+        <source>Backup saved in:
+%1
+
+It holds your settings, identity keys and chat history.</source>
+        <translation>حُفظت النسخة الاحتياطية في:
+%1
+
+تحتوي على إعداداتك ومفاتيح هويتك وسجل محادثاتك.</translation>
+    </message>
+    <message>
+        <source>The backup could not be created. (%1)</source>
+        <translation>تعذّر إنشاء النسخة الاحتياطية. (%1)</translation>
+    </message>
+    <message>
+        <source>Choose the backup folder (MANARA-backup-...)</source>
+        <translation>اختر مجلد النسخة الاحتياطية (MANARA-backup-...)</translation>
+    </message>
+    <message>
+        <source>That folder is not a MANARA backup.</source>
+        <translation>هذا المجلد ليس نسخة احتياطية من MANARA.</translation>
+    </message>
+    <message>
+        <source>Restoring replaces your current settings, keys and chat history with the backup. Your current data is kept beside it in a folder ending with ".before-restore".
+
+The program will close now and apply the restore the next time you start it. Continue?</source>
+        <translation>الاستعادة تستبدل إعداداتك ومفاتيحك وسجل محادثاتك الحالية بالنسخة الاحتياطية. تبقى بياناتك الحالية بجانبها في مجلد ينتهي بـ ".before-restore".
+
+سيُغلق البرنامج الآن وتُطبَّق الاستعادة عند تشغيله المرة القادمة. هل تتابع؟</translation>
+    </message>
+    <message>
+        <source>The backup could not be prepared. Nothing was changed. (%1)</source>
+        <translation>تعذّر تجهيز النسخة الاحتياطية. لم يتغير شيء. (%1)</translation>
+    </message>
+    <message>
+        <source>&amp;Text size</source>
+        <translation>&amp;حجم النص</translation>
+    </message>
+    <message>
+        <source>MANARA</source>
+        <translation>منارة</translation>
+    </message>
+    <message>
+        <source>Messenger</source>
+        <translation>ماسنجر</translation>
+    </message>
+    <message>
+        <source>Select a person first</source>
+        <translation>اختر شخصًا أولًا</translation>
+    </message>
+    <message>
+        <source>Tip: press Ctrl+Alt+S anywhere to take a screenshot</source>
+        <translation>نصيحة: اضغط Ctrl+Alt+S في أي مكان لالتقاط لقطة شاشة</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n person(s) online</source>
+        <translation>
+            <numerusform>لا أحد متصل</numerusform>
+            <numerusform>شخص واحد متصل</numerusform>
+            <numerusform>شخصان متصلان</numerusform>
+            <numerusform>%n أشخاص متصلون</numerusform>
+            <numerusform>%n شخصًا متصلًا</numerusform>
+            <numerusform>%n شخص متصل</numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Send voice note...</source>
         <translation>إرسال رسالة صوتية...</translation>
     </message>
@@ -2129,6 +2214,17 @@ File may not exist, or may not be compatible with this version of %2.</source>
     <message>
         <source>Added. The program is now looking for the device at %1. It appears in the list within a few seconds if it is running.</source>
         <translation>تمت الإضافة. يبحث البرنامج الآن عن الجهاز عند %1. سيظهر في القائمة خلال ثوانٍ إن كان مشغّلاً.</translation>
+    </message>
+</context>
+<context>
+    <name>Backup</name>
+    <message>
+        <source>Some data could not be restored. Your previous data was kept. (%1)</source>
+        <translation>تعذّرت استعادة بعض البيانات. بقيت بياناتك السابقة كما هي. (%1)</translation>
+    </message>
+    <message>
+        <source>Your data was restored from the backup. The data it replaced was kept beside it in a folder ending with ".before-restore".</source>
+        <translation>استُعيدت بياناتك من النسخة الاحتياطية. بقيت البيانات التي حلّت محلها بجانبها في مجلد ينتهي بـ ".before-restore".</translation>
     </message>
 </context>
 </TS>
