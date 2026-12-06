@@ -67,6 +67,12 @@ private:
   void learnSender(const QHostAddress& from);
   void learnNet(quint32 net);
   void drain(QUdpSocket* socket, bool replyToSource);
+  void refreshLocalNetworks(void);
+  void publishNotes(bool wide);
+  void refreshOsHints(void);
+  void applyOsHints(const QString& output, bool routes);
+  void rememberPeer(quint32 address);
+  bool isLocalAddress(quint32 address) const;
 
   lmcSettings* pSettings;
   QUdpSocket* pUdpReceiver;
@@ -92,5 +98,8 @@ private:
   quint32 scanNext;
   int rescanCount;
   QList<quint32> learnedNets;
+  QList<DiscoveryRanges::Net> extraNets;   //  the computer'"'"'s other adapters (cable AND Wi-Fi at once)
+  QSet<quint32> knownPeers;                 //  peers seen outside our subnets, kept across runs
+  qint64 osHintsAt = 0;
   QHash<quint32, qint64> lastReply;  //  rate limit of replies to unknown sources
 };

@@ -10,6 +10,9 @@
 #include <QStringList>
 #include <QTextStream>
 #include <QStandardPaths>
+#include <QRegularExpression>
+#include <QMutex>
+#include <QMutexLocker>
 
 namespace DiscoveryRanges {
 
@@ -57,9 +60,20 @@ inline bool isPrivate(quint32 a) {
   return (a >> 24) == 10 || (a >> 20) == 0xAC1 || (a >> 16) == 0xC0A8;
 }
 
-//  tier 1 own subnet, 2 learned subnets, 3 common router defaults, 4 (wide only) whole private blocks.
+//  An address with its netmask (one adapter, or one routing-table row).
+struct Net { quint32 ip; quint32 mask; };
+
+inline int prefixOf(quint32 mask) {
+  int prefix = 0;
+  for(quint32 m = mask; m & 0x80000000u; m <<= 1)
+    prefix++;
+  return prefix;
+}
+
+//  tier 1 own subnet (and the subnets of the computer's other adapters), 2 learned subnets, 3 common router defaults, 4 (wide only) whole private blocks.
 //  Wide blocks are cut into /24 pieces so the scanner can run them lazily. Hosts .1-.254 only.
-inline QList<Range> autoRanges(quint32 ip, quint32 mask, const QList<quint32>& learned, bool wide) {
+inline QList<Range> autoRanges(quint32 ip, quint32 mask, const QList<quint32>& learned, bool wide,
+                               const QList<Net>& extra = QList<Net>()) {
   QList<Range> out;
   auto have = [&](quint32 f, quint32 l) {
     for(const Range& r : out)
@@ -72,17 +86,21 @@ inline QList<Range> autoRanges(quint32 ip, quint32 mask, const QList<quint32>& l
     if(!have(base + 1, base + 254))
       out.append({base + 1, base + 254, tier});
   };
-  if(ip && isPrivate(ip)) {
-    int prefix = 0;
-    for(quint32 m = mask; m & 0x80000000u; m <<= 1)
-      prefix++;
+  auto addOwn = [&](quint32 a, quint32 m) {
+    if(!a || !isPrivate(a))
+      return;
+    const int prefix = prefixOf(m);
     if(prefix >= 22 && prefix <= 30) {
-      const quint32 m = ~quint32(0) << (32 - prefix), net = ip & m;
-      out.append({net + 1, (net | ~m) - 1, 1});
+      const quint32 mm = ~quint32(0) << (32 - prefix), net = a & mm;
+      if(!have(net + 1, (net | ~mm) - 1))
+        out.append({net + 1, (net | ~mm) - 1, 1});
     } else {
-      addBlock(ip, 1);
+      addBlock(a, 1);
     }
-  }
+  };
+  addOwn(ip, mask);
+  for(const Net& n : extra)
+    addOwn(n.ip, n.mask);
   for(quint32 l : learned)
     if(isPrivate(l))
       addBlock(l, 2);
@@ -101,6 +119,76 @@ inline QList<Range> autoRanges(quint32 ip, quint32 mask, const QList<quint32>& l
         addBlock(b + (i << 8), 4);
   }
   return out;
+}
+
+
+//  Reads the output of "route print -4" (Windows). Returns the private networks the computer has a route to
+//  (prefix /22 to /30: larger ones are left to the wide scan) and, in *defaultGateway, the gateway of the default route.
+inline QList<Net> parseRoutes(const QString& text, quint32* defaultGateway = nullptr) {
+  static const QRegularExpression quad(QStringLiteral("^\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}$"));
+  QList<Net> out;
+  for(const QString& line : text.split('\n')) {
+    const QStringList t = line.simplified().split(' ', Qt::SkipEmptyParts);
+    if(t.size() < 4 || !quad.match(t[0]).hasMatch() || !quad.match(t[1]).hasMatch())
+      continue;
+    const QHostAddress dest(t[0]), mask(t[1]);
+    if(dest.isNull() || mask.isNull())
+      continue;
+    const quint32 d = dest.toIPv4Address(), m = mask.toIPv4Address();
+    if(d == 0 && m == 0) {
+      if(defaultGateway && quad.match(t[2]).hasMatch())
+        *defaultGateway = QHostAddress(t[2]).toIPv4Address();
+      continue;
+    }
+    const int prefix = prefixOf(m);
+    if(prefix < 22 || prefix > 30 || (m << prefixOf(m)) != 0 || !isPrivate(d))
+      continue;
+    const Net n{d & m, m};
+    bool dup = false;
+    for(const Net& e : out)
+      dup = dup || (e.ip == n.ip && e.mask == n.mask);
+    if(!dup)
+      out.append(n);
+  }
+  return out;
+}
+
+//  Reads the output of "arp -a" (Windows): private unicast neighbours the computer has talked to.
+inline QList<quint32> parseArp(const QString& text) {
+  static const QRegularExpression quad(QStringLiteral("^\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}$"));
+  static const QRegularExpression mac(QStringLiteral("^([0-9a-fA-F]{2}[-:]){5}[0-9a-fA-F]{2}$"));
+  QList<quint32> out;
+  for(const QString& line : text.split('\n')) {
+    const QStringList t = line.simplified().split(' ', Qt::SkipEmptyParts);
+    if(t.size() < 2 || !quad.match(t[0]).hasMatch() || !mac.match(t[1]).hasMatch())
+      continue;
+    const QString m = t[1].toLower();
+    if(m.startsWith(QLatin1String("ff-ff")) || m.startsWith(QLatin1String("01-00-5e")))
+      continue;   // broadcast / multicast entries
+    const quint32 a = QHostAddress(t[0]).toIPv4Address();
+    if(a && isPrivate(a) && (a & 0xFF) != 0xFF && (a & 0xFF) != 0 && !out.contains(a))
+      out.append(a);
+  }
+  return out;
+}
+
+//  What the discovery layer found out about the networks, for the diagnostics report. Written by the network
+//  thread, read by the window: guarded.
+inline QMutex& notesMutex() {
+  static QMutex m;
+  return m;
+}
+inline QString& notesStore() {
+  static QString n;
+  return n;
+}
+inline void setNotes(const QString& text) {
+  QMutexLocker lock(&notesMutex());
+  notesStore() = text;
+}
+inline QString notes() {
+  QMutexLocker lock(&notesMutex());
+  return notesStore();
 }
 
 //  Per-user copy of the list (no administrator rights needed to edit it).

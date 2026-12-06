@@ -8,6 +8,8 @@
 #include <QTimer>
 #include <QDateTime>
 #include <QNetworkAddressEntry>
+#include <QProcess>
+#include <algorithm>
 #include "core/lmccategories.h"
 #include "core/shared.h"
 #include "core/settings.h"
@@ -51,6 +53,12 @@ void lmcUdpNetwork::init(int nPort) {
       broadcastList.append(address);
   }
   pSettings->endArray();
+  for(const QString& t : pSettings->value("Discovery/Peers").toString().split(',', Qt::SkipEmptyParts)) {
+    const QHostAddress a(t.trimmed());
+    if(!a.isNull() && a.protocol() == QAbstractSocket::IPv4Protocol && DiscoveryRanges::isPrivate(a.toIPv4Address()) &&
+       knownPeers.size() < 64)
+      knownPeers.insert(a.toIPv4Address());
+  }
   addDiscoveryTargets();
   if(learnedNets.isEmpty())
     for(const QString& t : pSettings->value("Discovery/Learned").toString().split(',', Qt::SkipEmptyParts)) {
@@ -82,6 +90,14 @@ void lmcUdpNetwork::addDiscoveryTargets(void) {
       continue;
     broadcastList.append(a);
     added++;
+  }
+  //  peers remembered from earlier runs: reconnect at once, without waiting for a scan to reach them
+  for(quint32 p : knownPeers) {
+    const QHostAddress h(p);
+    if(h != ipAddress && !broadcastList.contains(h)) {
+      broadcastList.append(h);
+      added++;
+    }
   }
   qCInfo(lmcNetUdp(), "Discovery: %d direct targets added (%d range entries)", added, int(specs.size()));
 }
@@ -237,11 +253,30 @@ void lmcUdpNetwork::drain(QUdpSocket* socket, bool replyToSource) {
 void lmcUdpNetwork::startScan(bool wide) {
   const quint32 ip = ipAddress.protocol() == QAbstractSocket::IPv4Protocol ? ipAddress.toIPv4Address() : 0;
   const quint32 mask = subnetMask.protocol() == QAbstractSocket::IPv4Protocol ? subnetMask.toIPv4Address() : 0;
-  scanPlan = DiscoveryRanges::autoRanges(ip, mask, learnedNets, wide);
+  refreshLocalNetworks();
+  refreshOsHints();
+  scanPlan = DiscoveryRanges::autoRanges(ip, mask, learnedNets, wide, extraNets);
   scanRange = 0;
   scanNext = scanPlan.isEmpty() ? 0 : scanPlan.first().first;
   qCInfo(lmcNetUdp(), "Discovery scan started (%s): %d ranges", wide ? "wide" : "quick", int(scanPlan.size()));
+  publishNotes(wide);
   scanTimer->start();
+}
+
+void lmcUdpNetwork::publishNotes(bool wide) {
+  QStringList other;
+  for(const DiscoveryRanges::Net& n : extraNets)
+    other << QHostAddress(n.ip & n.mask).toString() + "/" + QString::number(DiscoveryRanges::prefixOf(n.mask));
+  QStringList peers;
+  for(quint32 p : knownPeers)
+    peers << QHostAddress(p).toString();
+  std::sort(peers.begin(), peers.end());
+  QString t;
+  t += "Discovery scan: " + QString(wide ? "wide" : "quick") + ", " + QString::number(scanPlan.size()) + " ranges\n";
+  t += "Other adapters scanned: " + (other.isEmpty() ? QString("none") : other.join(", ")) + "\n";
+  t += "Learned subnets: " + (learnedNets.isEmpty() ? QString("none") : learnedSubnets().join(", ")) + "\n";
+  t += "Remembered remote peers: " + (peers.isEmpty() ? QString("none") : peers.join(", ")) + "\n";
+  DiscoveryRanges::setNotes(t);
 }
 
 void lmcUdpNetwork::rescan(void) {
@@ -283,6 +318,94 @@ void lmcUdpNetwork::learnSender(const QHostAddress& from) {
   if(!ok || !DiscoveryRanges::isPrivate(a))
     return;
   learnNet(a & 0xFFFFFF00u);
+  if(!isLocalAddress(a))
+    rememberPeer(a);
+}
+
+//  Own subnet or the subnet of one of the computer's other adapters.
+bool lmcUdpNetwork::isLocalAddress(quint32 a) const {
+  if(ipAddress.protocol() == QAbstractSocket::IPv4Protocol && subnetMask.protocol() == QAbstractSocket::IPv4Protocol &&
+     (a & subnetMask.toIPv4Address()) == (ipAddress.toIPv4Address() & subnetMask.toIPv4Address()))
+    return true;
+  for(const DiscoveryRanges::Net& n : extraNets)
+    if((a & n.mask) == (n.ip & n.mask))
+      return true;
+  return false;
+}
+
+//  A peer outside our subnets answered: keep its address (also across restarts) and announce to it directly.
+void lmcUdpNetwork::rememberPeer(quint32 a) {
+  if(knownPeers.contains(a) || knownPeers.size() >= 64)
+    return;
+  knownPeers.insert(a);
+  addDirectTarget(QHostAddress(a));
+  QStringList l;
+  for(quint32 p : knownPeers)
+    l << QHostAddress(p).toString();
+  pSettings->setValue("Discovery/Peers", l.join(','));
+  qCInfo(lmcNetUdp(), "Discovery: remembered peer %s", qPrintable(QHostAddress(a).toString()));
+}
+
+//  Every other active private adapter (for example cable and Wi-Fi at the same time) is scanned too.
+void lmcUdpNetwork::refreshLocalNetworks(void) {
+  QList<DiscoveryRanges::Net> found;
+  for(const QNetworkInterface& ni : QNetworkInterface::allInterfaces()) {
+    const auto f = ni.flags();
+    if(!(f & QNetworkInterface::IsUp) || !(f & QNetworkInterface::IsRunning) || (f & QNetworkInterface::IsLoopBack))
+      continue;
+    for(const QNetworkAddressEntry& e : ni.addressEntries()) {
+      if(e.ip().protocol() != QAbstractSocket::IPv4Protocol)
+        continue;
+      const quint32 a = e.ip().toIPv4Address(), m = e.netmask().toIPv4Address();
+      if(!DiscoveryRanges::isPrivate(a) || a == ipAddress.toIPv4Address() ||
+         (ipAddress.protocol() == QAbstractSocket::IPv4Protocol && subnetMask.protocol() == QAbstractSocket::IPv4Protocol &&
+          (a & subnetMask.toIPv4Address()) == (ipAddress.toIPv4Address() & subnetMask.toIPv4Address())))
+        continue;
+      found.append({a, m});
+    }
+  }
+  extraNets = found;
+}
+
+//  Windows: the routing table and the neighbour (ARP) table tell which other networks exist around us.
+//  Read now and then, asynchronously; only the networks are used, nothing is stored.
+void lmcUdpNetwork::refreshOsHints(void) {
+#ifdef Q_OS_WIN
+  const qint64 now = QDateTime::currentMSecsSinceEpoch();
+  if(osHintsAt && now - osHintsAt < 10 * 60 * 1000)
+    return;
+  osHintsAt = now;
+  auto run = [this](const QString& program, const QStringList& args, bool routes) {
+    QProcess* p = new QProcess(this);
+    connect(p, &QProcess::finished, this, [this, p, routes]() {
+      const QString out = QString::fromLocal8Bit(p->readAllStandardOutput());
+      p->deleteLater();
+      applyOsHints(out, routes);
+    });
+    connect(p, &QProcess::errorOccurred, this, [p](QProcess::ProcessError e) {
+      if(e == QProcess::FailedToStart)
+        p->deleteLater();
+    });
+    p->setProgram(program);
+    p->setArguments(args);
+    p->start();
+  };
+  run(QStringLiteral("route"), QStringList() << QStringLiteral("print") << QStringLiteral("-4"), true);
+  run(QStringLiteral("arp"), QStringList() << QStringLiteral("-a"), false);
+#endif
+}
+
+void lmcUdpNetwork::applyOsHints(const QString& output, bool routes) {
+  if(routes) {
+    for(const DiscoveryRanges::Net& n : DiscoveryRanges::parseRoutes(output)) {
+      const quint32 last = (n.ip & n.mask) | ~n.mask;
+      for(quint32 b = n.ip & n.mask & 0xFFFFFF00u; b <= (last & 0xFFFFFF00u) && b >= (n.ip & n.mask & 0xFFFFFF00u); b += 256)
+        learnNet(b);
+    }
+  } else {
+    for(quint32 a : DiscoveryRanges::parseArp(output))
+      learnNet(a & 0xFFFFFF00u);
+  }
 }
 
 //  Gossip: peers tell us which subnets they know; adopt the private ones so the next scan starts there.
@@ -300,6 +423,8 @@ QString lmcUdpNetwork::knownSubnetList(void) const {
   QStringList l;
   if(ipAddress.protocol() == QAbstractSocket::IPv4Protocol)
     l << QHostAddress(ipAddress.toIPv4Address() & 0xFFFFFF00u).toString();
+  for(const DiscoveryRanges::Net& n : extraNets)
+    l << QHostAddress(n.ip & n.mask & 0xFFFFFF00u).toString();
   for(quint32 n : learnedNets)
     l << QHostAddress(n).toString();
   return l.join(',');
@@ -312,7 +437,7 @@ void lmcUdpNetwork::learnNet(quint32 net) {
   if(ipAddress.protocol() == QAbstractSocket::IPv4Protocol && subnetMask.protocol() == QAbstractSocket::IPv4Protocol &&
      (a & subnetMask.toIPv4Address()) == (ipAddress.toIPv4Address() & subnetMask.toIPv4Address()))
     return;
-  if(learnedNets.contains(net) || learnedNets.size() >= 64)
+  if(isLocalAddress(a) || learnedNets.contains(net) || learnedNets.size() >= 64)
     return;
   learnedNets << net;
   QStringList l;

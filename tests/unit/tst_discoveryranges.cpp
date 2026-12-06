@@ -71,6 +71,69 @@ private slots:
     QStringList s = DiscoveryRanges::readFile(f.fileName());
     QCOMPARE(s, QStringList({"192.168.1.0/24", "10.0.5.0/24"}));
   }
+
+  void otherAdaptersAreScannedAsOwnSubnets() {
+    // cable 192.168.18.x/24 primary, Wi-Fi 10.20.30.7/24 secondary
+    auto r = DiscoveryRanges::autoRanges(0xC0A81205u, 0xFFFFFF00u, {}, false, {{0x0A141E07u, 0xFFFFFF00u}});
+    int tier1 = 0;
+    bool wifi = false;
+    for(const auto& x : r)
+      if(x.tier == 1) {
+        tier1++;
+        wifi = wifi || (x.first == 0x0A141E01u && x.last == 0x0A141EFEu);
+      }
+    QCOMPARE(tier1, 2);
+    QVERIFY(wifi);
+    // a public secondary address is ignored
+    auto r2 = DiscoveryRanges::autoRanges(0xC0A81205u, 0xFFFFFF00u, {}, false, {{0x08080808u, 0xFFFFFF00u}});
+    int t1 = 0;
+    for(const auto& x : r2)
+      t1 += x.tier == 1;
+    QCOMPARE(t1, 1);
+  }
+  void routePrintGivesPrivateNetworksAndTheGateway() {
+    const QString text =
+      "IPv4 Route Table\n"
+      "===========================================================================\n"
+      "Active Routes:\n"
+      "Network Destination        Netmask          Gateway       Interface  Metric\n"
+      "          0.0.0.0          0.0.0.0     192.168.18.1   192.168.18.55     25\n"
+      "        127.0.0.0        255.0.0.0         On-link         127.0.0.1    331\n"
+      "     192.168.18.0    255.255.255.0         On-link     192.168.18.55    281\n"
+      "    192.168.18.55  255.255.255.255         On-link     192.168.18.55    281\n"
+      "      192.168.40.0    255.255.255.0     192.168.18.2   192.168.18.55     26\n"
+      "         10.5.0.0      255.255.0.0     192.168.18.3   192.168.18.55     26\n"
+      "      224.0.0.0        240.0.0.0         On-link     192.168.18.55    281\n"
+      "      8.8.8.0         255.255.255.0     192.168.18.1   192.168.18.55     26\n"
+      "      10.9.9.0        255.0.255.0       192.168.18.1   192.168.18.55     26\n";
+    quint32 gw = 0;
+    const auto nets = DiscoveryRanges::parseRoutes(text, &gw);
+    QCOMPARE(gw, 0xC0A81201u);
+    QList<quint32> got;
+    for(const auto& n : nets)
+      got << n.ip;
+    QVERIFY(got.contains(0xC0A81200u));   // 192.168.18.0/24 (on-link rows count too)
+    QVERIFY(got.contains(0xC0A82800u));   // 192.168.40.0/24 behind another router
+    QVERIFY(!got.contains(0x0A050000u));  // /16 is left to the wide scan
+    QVERIFY(!got.contains(0x08080800u));  // public
+    QVERIFY(!got.contains(0x7F000000u));  // loopback
+    QVERIFY(!got.contains(0x0A090900u));  // non-contiguous mask
+    QCOMPARE(nets.size(), 2);
+  }
+  void arpGivesPrivateUnicastNeighboursOnly() {
+    const QString text =
+      "Interface: 192.168.18.55 --- 0x7\n"
+      "  Internet Address      Physical Address      Type\n"
+      "  192.168.18.1          aa-bb-cc-dd-ee-01     dynamic\n"
+      "  192.168.18.77         aa-bb-cc-dd-ee-02     dynamic\n"
+      "  192.168.18.255        ff-ff-ff-ff-ff-ff     static\n"
+      "  224.0.0.22            01-00-5e-00-00-16     static\n"
+      "  239.255.255.250       01-00-5e-7f-ff-fa     static\n"
+      "  8.8.4.4               aa-bb-cc-dd-ee-09     dynamic\n";
+    const auto n = DiscoveryRanges::parseArp(text);
+    QCOMPARE(n.size(), 2);
+    QVERIFY(n.contains(0xC0A8124Du));
+  }
 };
 QTEST_MAIN(TstDiscoveryRanges)
 #include "tst_discoveryranges.moc"

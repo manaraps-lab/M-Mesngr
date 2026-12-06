@@ -107,6 +107,7 @@ inline QString report() {
   t << "System colour scheme: "
     << (QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark ? "dark" : "light") << "\n";
   t << "Log file: " << (LmcLogging::fileName().isEmpty() ? QStringLiteral("off") : LmcLogging::fileName()) << "\n";
+  t << "\nDiscovery details:\n  " << (DiscoveryRanges::notes().isEmpty() ? QStringLiteral("no scan has run yet\n") : DiscoveryRanges::notes().trimmed().replace('\n', QStringLiteral("\n  ")) + QLatin1Char('\n'));
   t << "Previous run exited cleanly: " << (CrashGuard::previousRunEndedBadly() ? "no" : "yes") << "\n";
   const QStringList crashes = CrashGuard::recentCrashNotes(StdLocation::logDir());
   t << "Recorded crashes: " << (crashes.isEmpty() ? QStringLiteral("none") : QStringLiteral("\n  ") + crashes.join(QStringLiteral("\n  "))) << "\n\n";
