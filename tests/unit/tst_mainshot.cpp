@@ -7,6 +7,10 @@
 #include "core/shared.h"
 #include "core/settings.h"
 #include "gui/main/mainwindow.h"
+#include "gui/chat/chatwindow.h"
+#include "gui/main/diagnosticsdialog.h"
+#include "gui/main/settingsdialog.h"
+#include "messaging/xmlmessage.h"
 
 class TstMainShot : public QObject {
   Q_OBJECT
@@ -42,6 +46,79 @@ private slots:
       if(!dir.isEmpty())
         img.save(dir + QString("/main_%1.png").arg(mode));
     }
+  }
+  void paintsActiveChat() {
+    const QString dir = qEnvironmentVariable("MANARA_RENDER_DIR");
+    for(const char* mode : {"light", "dark"}) {
+      {
+        lmcSettings s;
+        s.setValue(IDS_APPEARANCE_MODE, QString(mode), IDS_APPEARANCE_MODE_VAL);
+        s.sync();
+      }
+      Application::applyBuiltInStyle();
+      QApplication::setLayoutDirection(Qt::RightToLeft);
+      User me;
+      me.id = "me"; me.name = "Ahmed"; me.status = "available"; me.avatar = 0; me.caps = UC_File;
+      QList<Group> groups;
+      groups << Group(GRP_DEFAULT_ID, "General");
+      lmcMainWindow w;
+      w.init(&me, &groups, true);
+      User a("u1", "1.0", "192.168.18.8", "Sara", "available", GRP_DEFAULT_ID, 1, "Designer", QString(), "7");
+      a.caps = UC_File;
+      w.addUser(&a);
+      lmcChatWindow* chat = new lmcChatWindow();
+      chat->init(&me, &a, true);
+      chat->setEmbedded(true);
+      for(int i = 0; i < 4; i++) {
+        XmlMessage m;
+        m.addData(XN_MESSAGE, i % 2 ? "Hello, this is an outgoing message" : "Hi Ahmed, how are you today?");
+        m.addData(XN_MID, QString("%1").arg(i, 16, 10, QChar('0')));
+        QString sender = i % 2 ? me.id : a.id;
+        chat->receiveMessage(MT_Message, &sender, &m);
+      }
+      w.showEmbeddedChat(chat);
+      w.resize(1040, 680);
+      w.show();
+      QTest::qWait(150);
+      const QImage img = w.grab().toImage();
+      QVERIFY(!img.isNull());
+      if(!dir.isEmpty())
+        img.save(dir + QString("/chat_%1.png").arg(mode));
+    }
+  }
+  void paintsModals() {
+    const QString dir = qEnvironmentVariable("MANARA_RENDER_DIR");
+    {
+      lmcSettings s;
+      s.setValue(IDS_APPEARANCE_MODE, QString("light"), IDS_APPEARANCE_MODE_VAL);
+      s.sync();
+    }
+    Application::applyBuiltInStyle();
+    User me;
+    me.id = "me"; me.name = "Ahmed"; me.status = "available"; me.avatar = 0; me.caps = 0;
+    QList<Group> groups;
+    groups << Group(GRP_DEFAULT_ID, "General");
+    lmcMainWindow w;
+    w.init(&me, &groups, true);
+    w.resize(1040, 680);
+    w.show();
+    lmcDiagnosticsDialog d(&w);
+    d.show();
+    QTest::qWait(150);
+    QVERIFY(d.reportText().size() > 50);
+    QVERIFY(d.property("modalCard").toBool());
+    if(!dir.isEmpty())
+      w.grab().toImage().save(dir + "/modal_diag.png");
+    if(!dir.isEmpty())
+      d.grab().save(dir + "/modal_diag_only.png");
+    d.hide();
+    lmcSettingsDialog* sd = new lmcSettingsDialog(&w);
+    sd->init();
+    sd->show();
+    QTest::qWait(150);
+    if(!dir.isEmpty())
+      sd->grab().save(dir + "/modal_settings.png");
+    delete sd;
   }
   void messageAlertClickOpensThatChat() {
     User me;

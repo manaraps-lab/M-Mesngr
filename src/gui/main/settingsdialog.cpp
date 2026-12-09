@@ -2,6 +2,7 @@
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
 #include "settingsdialog.h"
+#include "gui/widgets/modalframe.h"
 #include <QUrl>
 #include <QSystemTrayIcon>
 #include <QLocale>
@@ -29,6 +30,7 @@
 lmcSettingsDialog::lmcSettingsDialog(QWidget* parent, Qt::WindowFlags flags)
     : QDialog(parent, flags) {
   ui.setupUi(this);
+  ModalFrame::apply(this, windowTitle());
   //	remove the help button from window button group
   setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
   //	Destroy the window when it closes

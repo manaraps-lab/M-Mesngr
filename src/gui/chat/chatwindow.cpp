@@ -60,6 +60,10 @@
 #include "gui/chat/chathelper.h"
 #include "gui/widgets/actionhelper.h"
 #include "gui/widgets/infobar.h"
+#include "gui/widgets/glyphbutton.h"
+#include "core/lmcstrings.h"
+#include <QMenu>
+#include <QToolButton>
 #include "core/soundplayer.h"
 
 const qint64 pauseTime = 5000;
@@ -191,14 +195,39 @@ void lmcChatWindow::createHeader(User* pRemoteUser) {
   text->setSpacing(0);
   QLabel* name = new QLabel(pRemoteUser->name, bar);
   name->setObjectName("chatHeaderName");
-  QLabel* note = new QLabel(pRemoteUser->note.trimmed(), bar);
+  QLabel* note = new QLabel(bar);
   note->setObjectName("chatHeaderNote");
-  note->setVisible(!note->text().isEmpty());
+  headerNote = pRemoteUser->note.trimmed();
+  headerStatus = note;
+  refreshHeaderStatus(pRemoteUser->status);
   text->addWidget(name);
   text->addWidget(note);
 
   row->addWidget(avatar);
   row->addLayout(text, 1);
+  {
+    //  Trailing side: search in the conversation, share a file, colleague info.
+    GlyphButton* search = new GlyphButton(GlyphButton::Search, bar);
+    search->setToolTip(tr("Search in this conversation (opens the history)"));
+    search->setAccessibleName(search->toolTip());
+    connect(search, &QToolButton::clicked, this, &lmcChatWindow::btnHistory_clicked);
+    GlyphButton* share = new GlyphButton(GlyphButton::Share, bar);
+    share->setToolTip(tr("Share a file"));
+    share->setAccessibleName(share->toolTip());
+    share->setEnabled((pRemoteUser->caps & UC_File) == UC_File);
+    connect(share, &QToolButton::clicked, this, &lmcChatWindow::btnFile_clicked);
+    GlyphButton* info = new GlyphButton(GlyphButton::Info, bar);
+    info->setToolTip(tr("Contact information"));
+    info->setAccessibleName(info->toolTip());
+    connect(info, &QToolButton::clicked, this, [this]() {
+      QString id = peerId;
+      XmlMessage msg;
+      emit messageSent(MT_Query, &id, &msg);
+    });
+    row->addWidget(search);
+    row->addWidget(share);
+    row->addWidget(info);
+  }
   QToolButton* closeBtn = new QToolButton(bar);
   closeBtn->setObjectName("chatCloseBtn");
   closeBtn->setText(QStringLiteral("\u2715"));
@@ -210,6 +239,59 @@ void lmcChatWindow::createHeader(User* pRemoteUser) {
   btnCloseChat = closeBtn;
   row->addWidget(closeBtn);
   box->insertWidget(0, bar);
+}
+
+void lmcChatWindow::refreshHeaderStatus(const QString& statusCode) {
+  if(!headerStatus)
+    return;
+  const int idx = Helper::statusIndexFromCode(statusCode);
+  QString line = idx >= 0 ? lmcStrings::statusDesc()[idx] : QString();
+  if(!headerNote.isEmpty())
+    line += (line.isEmpty() ? QString() : QStringLiteral(" \u00B7 ")) + headerNote;
+  headerStatus->setText(line);
+  headerStatus->setVisible(!line.isEmpty());
+}
+
+//  Composer: one rounded input bar. Attach, screenshot and emoji sit beside the field; the
+//  less used tools (font, colour, folder, poll, save, transfers, history) live behind "more".
+void lmcChatWindow::restyleComposer(void) {
+  QToolBar* tb = ui.toolBar;
+  QList<QAction*> rest = {pFontAction, pFontColorAction, pFolderAction, pPollAction, pSaveAction, pTransferAction, pHistoryAction};
+  //  The old bar stays (hidden) so every action keeps its owner; shortcuts keep working because
+  //  the chat window itself becomes an associated widget of each action.
+  for(QAction* a : rest)
+    if(a)
+      addAction(a);
+  GlyphButton* attach = new GlyphButton(GlyphButton::Attach, this);
+  attach->setDefaultAction(pFileAction);
+  attach->setToolTip(tr("Attach a file"));
+  GlyphButton* shot = new GlyphButton(GlyphButton::Shot, this);
+  if(pScreenAction)
+    shot->setDefaultAction(pScreenAction);
+  GlyphButton* emoji = new GlyphButton(GlyphButton::Emoji, this);
+  emoji->setToolTip(tr("Insert Emoji"));
+  emoji->setPopupMode(QToolButton::InstantPopup);
+  emoji->setMenu(pEmojiMenu);
+  GlyphButton* more = new GlyphButton(GlyphButton::More, this);
+  more->setToolTip(tr("More tools"));
+  more->setPopupMode(QToolButton::InstantPopup);
+  QMenu* moreMenu = new QMenu(more);
+  for(QAction* a : rest) {
+    if(a)
+      moreMenu->addAction(a);
+  }
+  more->setMenu(moreMenu);
+
+  ui.verticalLayout_3->removeWidget(tb);
+  tb->hide();
+  ui.msgRowLayout->setSpacing(6);
+  ui.msgRowLayout->setContentsMargins(10, 8, 10, 10);
+  ui.msgRowLayout->insertWidget(0, more);
+  ui.msgRowLayout->insertWidget(0, emoji);
+  ui.msgRowLayout->insertWidget(0, shot);
+  ui.msgRowLayout->insertWidget(0, attach);
+  ui.btnSend->setObjectName("btnSend");
+  ui.btnSend->setCursor(Qt::PointingHandCursor);
 }
 
 //  Ctrl+V with an image (or copied files) on the clipboard: offer to send it as a file.
@@ -276,6 +358,7 @@ void lmcChatWindow::init(User* pLocalUser, User* pRemoteUser, bool connected) {
   createEmojiMenu();
   createToolBar();
   createHeader(pRemoteUser);
+  restyleComposer();
 
   //	Log takes extra space, composer collapses to its minimum.
   ui.splitter->setStretchFactor(0, 1);
@@ -423,6 +506,7 @@ void lmcChatWindow::receiveMessage(MessageType type, QString* lpszUserId, XmlMes
       statusType[statusIndex] == StatusTypeBusy ? showStatus(IT_Busy, true) : showStatus(IT_Busy, false);
       statusType[statusIndex] == StatusTypeAway ? showStatus(IT_Away, true) : showStatus(IT_Away, false);
       peerStatuses.insert(senderId, data);
+      refreshHeaderStatus(data);
     }
     break;
   case MT_Avatar:

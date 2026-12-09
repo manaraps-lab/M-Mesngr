@@ -101,6 +101,10 @@ private:
   void createEmojiMenu(void);
   void createToolBar(void);
   void createHeader(User* pRemoteUser);
+  void refreshHeaderStatus(const QString& statusCode);
+  void restyleComposer(void);
+  QLabel* headerStatus = nullptr;
+  QString headerNote;
   void setUIText(void);
   void sendMessage(void);
   void sendFile(QString* lpszFilePath);

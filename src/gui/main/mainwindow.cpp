@@ -18,6 +18,11 @@
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include <QPixmap>
+#include <QPainter>
+#include <QPainterPath>
+#include <QRadialGradient>
+#include <QConicalGradient>
+#include <QPushButton>
 #include <QTimer>
 #include <QRandomGenerator>
 #include <QUrl>
@@ -65,9 +70,111 @@
 #include <QImage>
 #include <QPushButton>
 #include "gui/main/navrail.h"
+#include "gui/main/titlebar.h"
+#include "gui/main/diagnosticsdialog.h"
+#include "gui/main/welcomepage.h"
+
+//  Profile card: round avatar with a glowing status dot (click it to change status), name, note.
+static QIcon statusDotIcon(int index) {
+  QColor c(0x94, 0xA3, 0xB8);
+  if(index == 0)
+    c = QColor(0x10, 0xB9, 0x81);
+  else if(index == 1 || index == 2)
+    c = QColor(0xEF, 0x44, 0x44);
+  else if(index == 3 || index == 4)
+    c = QColor(0xF5, 0x9E, 0x0B);
+  const qreal dpr = 2.0;
+  QPixmap pm(int(24 * dpr), int(24 * dpr));
+  pm.setDevicePixelRatio(dpr);
+  pm.fill(Qt::transparent);
+  QPainter p(&pm);
+  p.setRenderHint(QPainter::Antialiasing, true);
+  QRadialGradient glow(QPointF(12, 12), 12);
+  QColor g1 = c, g2 = c;
+  g1.setAlpha(index == 5 ? 0 : 150);
+  g2.setAlpha(0);
+  glow.setColorAt(0.45, g1);
+  glow.setColorAt(1.0, g2);
+  p.setPen(Qt::NoPen);
+  p.setBrush(glow);
+  p.drawEllipse(QRectF(0, 0, 24, 24));
+  p.setBrush(Qt::white);
+  p.drawEllipse(QPointF(12, 12), 7, 7);
+  p.setBrush(c);
+  p.drawEllipse(QPointF(12, 12), 5.2, 5.2);
+  p.end();
+  return QIcon(pm);
+}
+
+static QPixmap roundPixmap(const QPixmap& src, int px) {
+  const qreal dpr = 2.0;
+  QPixmap out(int(px * dpr), int(px * dpr));
+  out.setDevicePixelRatio(dpr);
+  out.fill(Qt::transparent);
+  QPainter p(&out);
+  p.setRenderHint(QPainter::Antialiasing, true);
+  p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+  QPainterPath clip;
+  clip.addEllipse(QRectF(0, 0, px, px));
+  p.setClipPath(clip);
+  p.drawPixmap(QRectF(0, 0, px, px), src, QRectF(src.rect()));
+  return out;
+}
+
+
+static QIcon searchIcon() {
+  const qreal dpr = 2.0;
+  QPixmap pm(int(18 * dpr), int(18 * dpr));
+  pm.setDevicePixelRatio(dpr);
+  pm.fill(Qt::transparent);
+  QPainter p(&pm);
+  p.setRenderHint(QPainter::Antialiasing, true);
+  p.setPen(QPen(QColor(0x94, 0xA3, 0xB8), 1.7, Qt::SolidLine, Qt::RoundCap));
+  p.drawEllipse(QPointF(8, 8), 5, 5);
+  p.drawLine(QPointF(11.8, 11.8), QPointF(15.5, 15.5));
+  p.end();
+  return QIcon(pm);
+}
+
+//  Network radar: rings, a soft sweep and a centre dot.
+static QPixmap radarPixmap(int px) {
+  const qreal dpr = 2.0;
+  QPixmap pm(int(px * dpr), int(px * dpr));
+  pm.setDevicePixelRatio(dpr);
+  pm.fill(Qt::transparent);
+  QPainter p(&pm);
+  p.setRenderHint(QPainter::Antialiasing, true);
+  const QPointF c(px / 2.0, px / 2.0);
+  const QColor blue(0x25, 0x63, 0xEB);
+  QConicalGradient sweep(c, 100);
+  QColor s0 = blue, s1 = blue;
+  s0.setAlpha(110);
+  s1.setAlpha(0);
+  sweep.setColorAt(0.0, s0);
+  sweep.setColorAt(0.28, s1);
+  sweep.setColorAt(1.0, s1);
+  p.setPen(Qt::NoPen);
+  p.setBrush(sweep);
+  p.drawEllipse(c, px * 0.46, px * 0.46);
+  QColor ring = blue;
+  ring.setAlpha(120);
+  p.setPen(QPen(ring, 1.6));
+  p.setBrush(Qt::NoBrush);
+  for(qreal f : {0.46, 0.31, 0.16})
+    p.drawEllipse(c, px * f, px * f);
+  p.setPen(Qt::NoPen);
+  p.setBrush(blue);
+  p.drawEllipse(c, 3.6, 3.6);
+  p.drawEllipse(QPointF(c.x() + px * 0.22, c.y() - px * 0.2), 2.6, 2.6);
+  p.end();
+  return pm;
+}
 
 lmcMainWindow::lmcMainWindow(QWidget* parent, Qt::WindowFlags flags)
     : QWidget(parent, flags) {
+  //  Custom title bar: no native caption (see TitleBar), edges resize through FramelessResizer.
+  setWindowFlag(Qt::FramelessWindowHint, true);
+  setAttribute(Qt::WA_StyledBackground, true);
   ui.setupUi(this);
 
   //  Re-home the people list into a sidebar so a chat pane can sit beside it.
@@ -89,9 +196,24 @@ lmcMainWindow::lmcMainWindow(QWidget* parent, Qt::WindowFlags flags)
     }
     delete old;
   }
-  QHBoxLayout* outer = new QHBoxLayout(this);
+  QVBoxLayout* root = new QVBoxLayout(this);
+  root->setContentsMargins(0, 0, 0, 0);
+  root->setSpacing(0);
+  titleBar = new TitleBar(this);
+  root->addWidget(titleBar);
+  connect(titleBar, &TitleBar::minimizeRequested, this, &QWidget::showMinimized);
+  connect(titleBar, &TitleBar::closeRequested, this, &QWidget::close);
+  connect(titleBar, &TitleBar::maximizeToggled, this, [this]() {
+    if(isMaximized())
+      showNormal();
+    else
+      showMaximized();
+  });
+  resizer = new FramelessResizer(this);
+  QHBoxLayout* outer = new QHBoxLayout();
   outer->setContentsMargins(0, 0, 0, 0);
   outer->setSpacing(0);
+  root->addLayout(outer, 1);
   navRail = new NavRail(this);
   outer->addWidget(navRail);
   splitter = new QSplitter(Qt::Horizontal, this);
@@ -101,37 +223,29 @@ lmcMainWindow::lmcMainWindow(QWidget* parent, Qt::WindowFlags flags)
   splitter->addWidget(sidebar);
   chatStack = new QStackedWidget(splitter);
   chatStack->setObjectName("chatStack");
-  chatPlaceholder = new QWidget(chatStack);
-  chatPlaceholder->setObjectName("chatPlaceholder");
-  {
-    QVBoxLayout* pl = new QVBoxLayout(chatPlaceholder);
-    pl->addStretch(1);
-    QLabel* logo = new QLabel(chatPlaceholder);
-    logo->setAlignment(Qt::AlignCenter);
-    QPixmap lp(IDR_LOGO, "PNG");
-    if(!lp.isNull())
-      logo->setPixmap(lp.scaledToHeight(96, Qt::SmoothTransformation));
-    QLabel* hint = new QLabel(tr("Select a person from the list to start chatting"), chatPlaceholder);
-    chatHint = hint;
-    hint->setObjectName("chatPlaceholderText");
-    hint->setAlignment(Qt::AlignCenter);
-    hint->setWordWrap(true);
-    overviewLabel = new QLabel(chatPlaceholder);
-    overviewLabel->setObjectName("chatPlaceholderOverview");
-    overviewLabel->setAlignment(Qt::AlignCenter);
-    overviewLabel->setWordWrap(true);
-    pl->addWidget(logo);
-    pl->addWidget(hint);
-    pl->addSpacing(10);
-    pl->addWidget(overviewLabel);
-    pl->addStretch(1);
-  }
+  welcome = new WelcomePage(chatStack);
+  chatPlaceholder = welcome;
+  chatHint = welcome->hintLabel();
+  chatHint->setText(tr("Select a person from the list to start chatting"));
+  overviewLabel = welcome->overviewLabel();
+  connect(welcome, &WelcomePage::screenshotRequested, this, &lmcMainWindow::screenshotHotkey_triggered);
+  connect(welcome, &WelcomePage::groupChatRequested, this, &lmcMainWindow::chatRoomAction_triggered);
+  connect(welcome, &WelcomePage::quickFileRequested, this, [this]() {
+    QTreeWidgetItem* it = ui.tvUserList->currentItem();
+    if(it && it->data(0, TypeRole).toString().compare("User") == 0)
+      userFileAction_triggered();
+    else {
+      ui.tvUserList->setFocus();
+      QMessageBox::information(this, lmcStrings::appName(), tr("Select a person from the list first, then choose the file."));
+    }
+  });
   chatStack->addWidget(chatPlaceholder);
   splitter->addWidget(chatStack);
   splitter->setStretchFactor(0, 0);
   splitter->setStretchFactor(1, 1);
+  //  Roster panel is 300 px wide (design spec); the workspace takes the rest.
   sidebar->setMinimumWidth(300);
-  sidebar->setMaximumWidth(460);
+  sidebar->setMaximumWidth(singleWindow ? 300 : 460);
   chatStack->setVisible(singleWindow);
   outer->addWidget(splitter);
 
@@ -152,6 +266,7 @@ lmcMainWindow::lmcMainWindow(QWidget* parent, Qt::WindowFlags flags)
 }
 
 lmcMainWindow::~lmcMainWindow(void) {
+  destroying = true;  // embedded chats are deleted with the window: their destroyed() hook must not touch the stack
 }
 
 void lmcMainWindow::init(User* pLocalUser, QList<Group>* pGroupList, bool connected) {
@@ -165,6 +280,7 @@ void lmcMainWindow::init(User* pLocalUser, QList<Group>* pGroupList, bool connec
   createSearchAndEmptyState();
   createStatusMenu();
   createAvatarMenu();
+  buildProfileCard();
 
   createTrayMenu();
   createTrayIcon();
@@ -185,11 +301,10 @@ void lmcMainWindow::init(User* pLocalUser, QList<Group>* pGroupList, bool connec
   ui.tvUserList->header()->setSectionsMovable(false);
   ui.tvUserList->header()->setStretchLastSection(false);
   ui.tvUserList->header()->setSectionResizeMode(0, QHeaderView::Stretch);
-  btnStatus->setIconSize(QSize(20, 20));
   int index = Helper::statusIndexFromCode(pLocalUser->status);
   //	if status is not recognized, default to available
   index = qMax(index, 0);
-  btnStatus->setIcon(QIcon(QPixmap(statusPic[index], "PNG")));
+  btnStatus->setIcon(statusDotIcon(index));
   statusGroup->actions()[index]->setChecked(true);
   QFont font = ui.lblUserName->font();
   int fontSize = ui.lblUserName->fontInfo().pixelSize();
@@ -208,7 +323,7 @@ void lmcMainWindow::init(User* pLocalUser, QList<Group>* pGroupList, bool connec
     setMinimumSize(880, 520);
     if(width() < 960 || height() < 600)
       resize(1040, 680);
-    splitter->setSizes(QList<int>() << 340 << 700);
+    splitter->setSizes(QList<int>() << 300 << 700);
   }
   //	get saved settings
   settingsChanged(true);
@@ -236,7 +351,7 @@ void lmcMainWindow::embedChat(QWidget* chat) {
   chatStack->addWidget(chat);
   //  When the chat is closed (deleted) fall back to the neighbour or the hint page.
   connect(chat, &QObject::destroyed, this, [this]() {
-    if(chatStack && chatStack->currentWidget() == nullptr)
+    if(!destroying && chatStack && chatStack->currentWidget() == nullptr)
       chatStack->setCurrentWidget(chatPlaceholder);
   });
 }
@@ -254,6 +369,15 @@ void lmcMainWindow::setUnread(const QString& userId, int count) {
     return;
   item->setData(0, UnreadRole, count);
   ui.tvUserList->viewport()->update();
+  if(navRail) {
+    int total = 0;
+    for(int g = 0; g < ui.tvUserList->topLevelItemCount(); g++) {
+      QTreeWidgetItem* grp = ui.tvUserList->topLevelItem(g);
+      for(int u = 0; u < grp->childCount(); u++)
+        total += grp->child(u)->data(0, UnreadRole).toInt();
+    }
+    navRail->setChatsBadge(total);
+  }
 }
 
 void lmcMainWindow::setLink(const QString& userId, int netType, int quality, int rttMs) {
@@ -484,6 +608,8 @@ void lmcMainWindow::connectionStateChanged(bool connected) {
     showTrayMessage(TM_Connection, tr("You are no longer connected."), lmcStrings::appName(), TMI_Warning);
 
   bConnected = connected;
+  if(navRail)
+    navRail->setLanOnline(connected);
   setTrayTooltip();
   updateOverview();
 }
@@ -598,6 +724,8 @@ void lmcMainWindow::closeEvent(QCloseEvent* pEvent) {
 void lmcMainWindow::changeEvent(QEvent* pEvent) {
   switch(pEvent->type()) {
   case QEvent::WindowStateChange:
+    if(titleBar)
+      titleBar->setMaximized(isMaximized());
     if(minimizeHide) {
       QWindowStateChangeEvent* e = (QWindowStateChangeEvent*)pEvent;
       if(isMinimized() && e->oldState() != Qt::WindowMinimized) {
@@ -608,6 +736,9 @@ void lmcMainWindow::changeEvent(QEvent* pEvent) {
     }
     break;
   case QEvent::ActivationChange:
+    //  Back from a window opened by the rail (files, group, broadcast): Chats is current again.
+    if(isActiveWindow() && navRail)
+      navRail->setActive(RailButton::Chats);
     if(isActiveWindow() && chatStack && chatStack->currentWidget() != chatPlaceholder)
       clearUnread(chatStack->currentWidget()->property("manaraPeer").toString());
     break;
@@ -695,16 +826,12 @@ void lmcMainWindow::findDeviceAction_triggered(void) {
 }
 
 void lmcMainWindow::diagnosticsAction_triggered(void) {
-  const QString path = QFileDialog::getSaveFileName(this, tr("Save Diagnostics Report..."),
-                                                    QStringLiteral("MANARA-diagnostics.txt"), tr("Text files (*.txt)"));
-  if(path.isEmpty())
-    return;
-  if(Diagnostics::save(path))
-    QMessageBox::information(this, windowTitle(),
-                             tr("The report was saved. It contains no messages or file names, but it lists your network "
-                                "addresses: read it before you send it."));
-  else
-    QMessageBox::warning(this, windowTitle(), tr("The file could not be written."));
+  lmcDiagnosticsDialog dlg(this);
+  connect(&dlg, &lmcDiagnosticsDialog::findDeviceRequested, this, [this, &dlg]() {
+    dlg.accept();
+    findDeviceAction_triggered();
+  });
+  dlg.exec();
 }
 
 void lmcMainWindow::trayAboutAction_triggered(void) {
@@ -719,7 +846,7 @@ void lmcMainWindow::statusAction_triggered(QAction* action) {
   QString status = action->data().toString();
   int index = Helper::statusIndexFromCode(status);
   if(index != -1) {
-    btnStatus->setIcon(QIcon(QPixmap(statusPic[index], "PNG")));
+    btnStatus->setIcon(statusDotIcon(index));
     ui.lblStatus->setText(statusGroup->checkedAction()->text());
     pLocalUser->status = statusCode[index];
     pSettings->setValue(IDS_STATUS, pLocalUser->status);
@@ -1094,28 +1221,6 @@ void lmcMainWindow::txtNote_lostFocus(void) {
 
 // ---- MANARA header, search field and empty state ----
 void lmcMainWindow::createBrandBar(void) {
-  QWidget* bar = new QWidget(this);
-  bar->setObjectName("brandBar");
-  // The brand lockup follows the UI direction: Arabic reads "منارة ماسنجر" from the right.
-  QHBoxLayout* row = new QHBoxLayout(bar);
-  row->setContentsMargins(4, 2, 4, 2);
-  row->setSpacing(8);
-
-  QLabel* mark = new QLabel(bar);
-  mark->setObjectName("brandMark");
-  mark->setPixmap(QIcon(IDR_APPICON).pixmap(QSize(28, 28)));
-  mark->setFixedSize(28, 28);
-
-  QLabel* name = new QLabel(tr("MANARA"), bar);
-  name->setObjectName("brandName");
-  QLabel* sub = new QLabel(tr("Messenger"), bar);
-  sub->setObjectName("brandSub");
-
-  row->addWidget(mark);
-  row->addWidget(name);
-  row->addWidget(sub);
-  row->addStretch(1);
-
   //  Light/dark switch lives in the navigation rail (same setting as Preferences > Mode).
   navRail->setDark(Application::wantsDarkStyle());
   connect(navRail, &NavRail::themeClicked, this, [this]() {
@@ -1134,14 +1239,10 @@ void lmcMainWindow::createBrandBar(void) {
   connect(navRail, &NavRail::broadcastClicked, this, &lmcMainWindow::userBroadcastAction_triggered);
   connect(navRail, &NavRail::settingsClicked, this, &lmcMainWindow::traySettingsAction_triggered);
 
-  // One menu button replaces the classic menu bar (same actions, same menus).
-  QToolButton* menuButton = new QToolButton(bar);
-  menuButton->setObjectName("btnMainMenu");
-  menuButton->setText(QString::fromUtf8("\xE2\x8B\xAE"));
-  menuButton->setToolTip(tr("Menu"));
-  menuButton->setPopupMode(QToolButton::InstantPopup);
-  menuButton->setAutoRaise(true);
-  QMenu* allMenus = new QMenu(menuButton);
+  connect(navRail, &NavRail::diagnosticsClicked, this, &lmcMainWindow::diagnosticsAction_triggered);
+
+  // One menu button (in the title bar) replaces the classic menu bar (same actions, same menus).
+  QMenu* allMenus = new QMenu(this);
   if(pMainMenu) {
     //	One grouped list (design: files/history/broadcast | rooms | preferences | help | exit)
     allMenus->addAction(transferAction);
@@ -1169,12 +1270,7 @@ void lmcMainWindow::createBrandBar(void) {
     allMenus->addAction(exitAction);
     pMainMenu->hide();
   }
-  menuButton->setMenu(allMenus);
-  row->addWidget(menuButton);
-
-  QVBoxLayout* box = sideBox;
-  if(box)
-    box->insertWidget(0, bar);
+  titleBar->setMenu(allMenus);
 }
 
 void lmcMainWindow::createSearchAndEmptyState(void) {
@@ -1186,23 +1282,57 @@ void lmcMainWindow::createSearchAndEmptyState(void) {
   txtSearch = new QLineEdit(this);
   txtSearch->setObjectName("txtSearch");
   txtSearch->setClearButtonEnabled(true);
-  txtSearch->setPlaceholderText(tr("Search people..."));
+  txtSearch->setPlaceholderText(tr("Search by name or department..."));
+  txtSearch->addAction(searchIcon(), QLineEdit::LeadingPosition);
   connect(txtSearch, &QLineEdit::textChanged, this, &lmcMainWindow::applySearchFilter);
   box->insertWidget(treeIndex, txtSearch);
 
-  lblEmpty = new QLabel(this);
+  lblEmpty = new QFrame(this);
   lblEmpty->setObjectName("lblEmpty");
-  lblEmpty->setAlignment(Qt::AlignCenter);
-  lblEmpty->setWordWrap(true);
-  lblEmpty->setTextFormat(Qt::RichText);
-  lblEmpty->setText(QStringLiteral("<p style='font-size:15pt;font-weight:600'>%1</p><p>%2</p><p style='font-size:9pt'>%3</p>")
-                        .arg(tr("No one is online yet").toHtmlEscaped(),
-                             tr("People on your network appear here automatically.").toHtmlEscaped(),
-                             tr("Searching all networks. It can take a few minutes across separate networks. If nobody appears, make sure MANARA is running on the other device, then open the diagnostics report from the menu.").toHtmlEscaped()));
-  box->insertWidget(treeIndex + 2, lblEmpty, 1);
+  QVBoxLayout* ec = new QVBoxLayout(lblEmpty);
+  ec->setContentsMargins(20, 26, 20, 22);
+  ec->setSpacing(8);
+  QLabel* radar = new QLabel(lblEmpty);
+  radar->setObjectName("emptyRadar");
+  radar->setAlignment(Qt::AlignCenter);
+  radar->setPixmap(radarPixmap(76));
+  emptyTitle = new QLabel(lblEmpty);
+  emptyTitle->setObjectName("emptyTitle");
+  emptyTitle->setAlignment(Qt::AlignCenter);
+  emptyTitle->setWordWrap(true);
+  emptyText = new QLabel(lblEmpty);
+  emptyText->setObjectName("emptyText");
+  emptyText->setAlignment(Qt::AlignCenter);
+  emptyText->setWordWrap(true);
+  emptyButton = new QPushButton(lblEmpty);
+  emptyButton->setObjectName("btnEmptyDiagnostics");
+  emptyButton->setCursor(Qt::PointingHandCursor);
+  connect(emptyButton, &QPushButton::clicked, this, &lmcMainWindow::diagnosticsAction_triggered);
+  ec->addWidget(radar);
+  ec->addWidget(emptyTitle);
+  ec->addWidget(emptyText);
+  ec->addSpacing(6);
+  ec->addWidget(emptyButton);
+  retranslateEmpty();
+  emptyCard = new QWidget(this);
+  emptyCard->setObjectName("emptyHost");
+  QVBoxLayout* emptyWrap = new QVBoxLayout(emptyCard);
+  emptyWrap->setContentsMargins(12, 12, 12, 12);
+  emptyWrap->addWidget(lblEmpty);
+  emptyWrap->addStretch(1);
+  box->insertWidget(treeIndex + 2, emptyCard, 1);
+  //  The bottom tab bar is gone (the navigation rail replaces it); its actions stay for menus and shortcuts.
   box->removeWidget(ui.wgtToolBar);
-  box->addWidget(ui.wgtToolBar);
+  ui.wgtToolBar->hide();
   updateEmptyState();
+}
+
+void lmcMainWindow::retranslateEmpty(void) {
+  if(!emptyTitle)
+    return;
+  emptyTitle->setText(tr("No one is online right now"));
+  emptyText->setText(tr("MANARA scans your network automatically. People appear here as soon as they are found; this can take a few minutes across separate networks."));
+  emptyButton->setText(tr("Open the network diagnostics report"));
 }
 
 void lmcMainWindow::createTextSizeMenu(void) {
@@ -1265,6 +1395,8 @@ void lmcMainWindow::restoreAction_triggered(void) {
 void lmcMainWindow::updateOverview(void) {
   if(!overviewLabel)
     return;
+  if(welcome && pLocalUser)
+    welcome->setUserName(pLocalUser->name);
   int users = 0;
   for(int i = 0; i < ui.tvUserList->topLevelItemCount(); i++)
     users += ui.tvUserList->topLevelItem(i)->childCount();
@@ -1276,21 +1408,70 @@ void lmcMainWindow::updateOverview(void) {
   overviewLabel->setText(line);
 }
 
-//  The avatar sits at the start edge of the user card and the status button at the end edge, in either direction.
+void lmcMainWindow::buildProfileCard(void) {
+  QLayout* old = ui.frame->layout();
+  if(!old)
+    return;
+  //  Detach every widget of the old row, then drop the old layout and spacers.
+  for(QWidget* w : {static_cast<QWidget*>(ui.lblUserName), static_cast<QWidget*>(ui.lblStatus), static_cast<QWidget*>(ui.txtNote),
+                    static_cast<QWidget*>(ui.btnAvatar), static_cast<QWidget*>(btnStatus->parentWidget())})
+    w->setParent(ui.frame);
+  delete old;
+  QHBoxLayout* row = new QHBoxLayout(ui.frame);
+  row->setContentsMargins(14, 12, 14, 12);
+  row->setSpacing(12);
+
+  avatarHolder = new QWidget(ui.frame);
+  avatarHolder->setFixedSize(56, 56);
+  ui.btnAvatar->setParent(avatarHolder);
+  ui.btnAvatar->setObjectName("btnAvatar");
+  ui.btnAvatar->setGeometry(0, 0, 50, 50);
+  ui.btnAvatar->setIconSize(QSize(46, 46));
+  QWidget* dotBar = btnStatus->parentWidget();
+  dotBar->setParent(avatarHolder);
+  dotBar->setObjectName("statusDotBar");
+  dotBar->setFixedSize(26, 26);
+  btnStatus->setObjectName("btnStatus");
+  btnStatus->setIconSize(QSize(24, 24));
+  btnStatus->setToolTip(tr("Change status"));
+  btnStatus->setCursor(Qt::PointingHandCursor);
+  positionStatusDot();
+
+  QVBoxLayout* info = new QVBoxLayout();
+  info->setContentsMargins(0, 0, 0, 0);
+  info->setSpacing(3);
+  QHBoxLayout* nameRow = new QHBoxLayout();
+  nameRow->setContentsMargins(0, 0, 0, 0);
+  nameRow->setSpacing(6);
+  nameRow->addWidget(ui.lblUserName, 1);
+  nameRow->addWidget(ui.lblStatus, 0);
+  info->addStretch(1);
+  info->addLayout(nameRow);
+  info->addWidget(ui.txtNote);
+  info->addStretch(1);
+  row->addWidget(avatarHolder);
+  row->addLayout(info, 1);
+  ui.lblUserName->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+  ui.lblStatus->setAlignment(Qt::AlignVCenter | Qt::AlignTrailing);
+  ui.txtNote->setMinimumHeight(30);
+  ui.frame->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+  ui.frame->setFixedHeight(92 + 20);
+  ui.txtNote->setClearButtonEnabled(false);
+}
+
+void lmcMainWindow::positionStatusDot(void) {
+  if(!avatarHolder)
+    return;
+  QWidget* dotBar = btnStatus->parentWidget();
+  const bool rtl = layoutDirection() == Qt::RightToLeft;
+  //  The dot sits on the lower outer corner of the avatar: lower-left in Arabic, lower-right in English.
+  dotBar->move(rtl ? 0 : avatarHolder->width() - dotBar->width(), avatarHolder->height() - dotBar->height());
+  ui.btnAvatar->move(rtl ? avatarHolder->width() - ui.btnAvatar->width() : 0, 0);
+  dotBar->raise();
+}
+
 void lmcMainWindow::applyUserCardDirection(void) {
-  QWidget* card = ui.btnAvatar->parentWidget();
-  QHBoxLayout* row = card ? qobject_cast<QHBoxLayout*>(card->layout()) : nullptr;
-  if(!row)
-    return;
-  const bool wantMirrored = (layoutDirection() == Qt::RightToLeft);
-  if(wantMirrored == userCardMirrored)
-    return;
-  QList<QLayoutItem*> items;
-  while(row->count())
-    items.append(row->takeAt(0));
-  for(int i = items.size() - 1; i >= 0; i--)
-    row->addItem(items[i]);
-  userCardMirrored = wantMirrored;
+  positionStatusDot();
 }
 
 void lmcMainWindow::updateEmptyState(void) {
@@ -1300,7 +1481,7 @@ void lmcMainWindow::updateEmptyState(void) {
   int users = 0;
   for(int i = 0; i < ui.tvUserList->topLevelItemCount(); i++)
     users += ui.tvUserList->topLevelItem(i)->childCount();
-  lblEmpty->setVisible(users == 0);
+  (emptyCard ? emptyCard : static_cast<QWidget*>(lblEmpty))->setVisible(users == 0);
   ui.tvUserList->setVisible(users != 0);
   if(txtSearch)
     txtSearch->setVisible(users != 0);
@@ -1540,6 +1721,11 @@ void lmcMainWindow::createToolBar(void) {
 void lmcMainWindow::setUIText(void) {
   if(chatHint)
     chatHint->setText(tr("Select a person from the list to start chatting"));
+  if(welcome)
+    welcome->retranslate();
+  retranslateEmpty();
+  if(txtSearch)
+    txtSearch->setPlaceholderText(tr("Search by name or department..."));
   ui.retranslateUi(this);
 
   setWindowTitle(lmcStrings::appName());
@@ -1673,7 +1859,7 @@ void lmcMainWindow::setAvatar(QString fileName) {
     avatar.save(filePath);
   }
 
-  ui.btnAvatar->setIcon(QIcon(QPixmap(filePath, "PNG")));
+  ui.btnAvatar->setIcon(QIcon(roundPixmap(QPixmap(filePath, "PNG"), 46)));
   pLocalUser->avatar = nAvatar;
   sendAvatar(NULL);
 }

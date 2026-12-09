@@ -11,15 +11,15 @@
     "senderWeight": 600,
     "timeFormat": "HH:mm",
     "outgoingYouLabel": true,
-    "senderColor": ["#5B6785", "#A3B1D6"],
-    "timeColor": ["#5B6785", "#A3B1D6"]
+    "senderColor": ["#64748B", "#94A3B8"],
+    "timeColor": ["#64748B", "#94A3B8"]
   },
-  "text": ["#0F1A3A", "#EAF0FF"],
-  "page": ["#FFFFFF", "#0B1230"],
+  "text": ["#1E293B", "#F8FAFC"],
+  "page": ["#F8FAFC", "#0F172A"],
   "dateSeparator": {
-    "textColor": ["#5B6785", "#A3B1D6"],
-    "bg": ["#EAF1FD", "#162556"],
-    "border": ["#D9E0EE", "#243163"],
+    "textColor": ["#64748B", "#94A3B8"],
+    "bg": ["#E2E8F0", "#1E293B"],
+    "border": ["#E2E8F0", "#334155"],
     "corners": [12, 12, 12, 12],
     "padding": [2, 8, 2, 8],
     "margins": [12, 4],
@@ -40,14 +40,14 @@
           {
             "type": "header",
             "items": ["sender", "time"],
-            "senderColor": ["#0F1A3A", "#EAF0FF"]
+            "senderColor": ["#1E293B", "#F8FAFC"]
           },
           {
             "type": "body",
             "corners": [12, 12, 12, 2],
-            "bg": ["gradient(#F3F4F6, #F3F4F6)", "gradient(#0F1838, #0F1838)"],
-            "border": ["#E3E8F1", "#1E2A57"],
-            "linkColor": ["#1E4FC2", "#7FA6F5"],
+            "bg": ["gradient(#FFFFFF, #FFFFFF)", "gradient(#1E293B, #1E293B)"],
+            "border": ["#E2E8F0", "#334155"],
+            "linkColor": ["#2563EB", "#60A5FA"],
             "padding": [10, 12, 10, 12],
             "marginTop": 8,
             "maxWidthPct": 84
@@ -63,9 +63,9 @@
       {
         "type": "body",
         "corners": [2, 12, 12, 2],
-        "bg": ["gradient(#F3F4F6, #F3F4F6)", "gradient(#0F1838, #0F1838)"],
-        "border": ["#E3E8F1", "#1E2A57"],
-        "linkColor": ["#1E4FC2", "#7FA6F5"],
+        "bg": ["gradient(#FFFFFF, #FFFFFF)", "gradient(#1E293B, #1E293B)"],
+        "border": ["#E2E8F0", "#334155"],
+        "linkColor": ["#2563EB", "#60A5FA"],
         "padding": [10, 12, 10, 12],
         "marginTop": 2,
         "maxWidthPct": 84
@@ -79,14 +79,14 @@
       {
         "type": "header",
         "items": ["time"],
-        "senderColor": ["#0F1A3A", "#EAF0FF"]
+        "senderColor": ["#1E293B", "#F8FAFC"]
       },
       {
         "type": "body",
         "corners": [12, 12, 2, 12],
-        "bg": ["gradient(#E3ECFD, #E3ECFD)", "gradient(#1D3A7C, #1D3A7C)"],
-        "textColor": ["#0F1A3A", "#EAF0FF"],
-        "linkColor": ["#1E4FC2", "#FFD59A"],
+        "bg": ["gradient(#2563EB, #2563EB)", "gradient(#2563EB, #2563EB)"],
+        "textColor": ["#FFFFFF", "#FFFFFF"],
+        "linkColor": ["#DBEAFE", "#DBEAFE"],
         "padding": [10, 12, 10, 12],
         "marginTop": 8,
         "maxWidthPct": 84
@@ -100,9 +100,9 @@
       {
         "type": "body",
         "corners": [12, 2, 2, 12],
-        "bg": ["gradient(#E3ECFD, #E3ECFD)", "gradient(#1D3A7C, #1D3A7C)"],
-        "textColor": ["#0F1A3A", "#EAF0FF"],
-        "linkColor": ["#1E4FC2", "#FFD59A"],
+        "bg": ["gradient(#2563EB, #2563EB)", "gradient(#2563EB, #2563EB)"],
+        "textColor": ["#FFFFFF", "#FFFFFF"],
+        "linkColor": ["#DBEAFE", "#DBEAFE"],
         "padding": [10, 12, 10, 12],
         "marginTop": 2,
         "maxWidthPct": 84
@@ -116,7 +116,7 @@
       {
         "type": "body",
         "textColor": ["#5B6785", "#A3B1D6"],
-        "linkColor": ["#1E4FC2", "#7FA6F5"],
+        "linkColor": ["#2563EB", "#60A5FA"],
         "padding": [0, 4, 4, 4],
         "marginTop": 0
       }
@@ -131,7 +131,7 @@
         "corners": [8, 8, 8, 8],
         "bg": ["#FFF5E8", "#2B1D0A"],
         "border": ["#F6D3A0", "#6B4510"],
-        "linkColor": ["#1E4FC2", "#7FA6F5"],
+        "linkColor": ["#2563EB", "#60A5FA"],
         "padding": [10, 12, 10, 12],
         "marginTop": 8
       }
@@ -144,9 +144,9 @@
       {
         "type": "fileCard",
         "corners": [12, 12, 12, 12],
-        "bg": ["gradient(#F3F4F6, #F3F4F6)", "gradient(#0F1838, #0F1838)"],
-        "border": ["#D9E0EE", "#243163"],
-        "linkColor": ["#1E4FC2", "#7FA6F5"],
+        "bg": ["gradient(#FFFFFF, #FFFFFF)", "gradient(#1E293B, #1E293B)"],
+        "border": ["#E2E8F0", "#334155"],
+        "linkColor": ["#2563EB", "#60A5FA"],
         "padding": [10, 12, 10, 12],
         "marginTop": 8,
         "maxWidthPct": 84

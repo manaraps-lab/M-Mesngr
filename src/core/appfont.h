@@ -4,6 +4,8 @@
 
 #include <QApplication>
 #include <QFont>
+#include <QCoreApplication>
+#include <QDir>
 #include <QFontDatabase>
 #include <QStringList>
 
@@ -21,13 +23,41 @@ inline qreal scaledPointSize(qreal base, int pct) { return base * clampPercent(p
 
 inline QStringList choices() { return {QStringLiteral("90"), QStringLiteral("100"), QStringLiteral("115"), QStringLiteral("130"), QStringLiteral("150")}; }
 
+//  Design-spec fonts, in order: IBM Plex Sans Arabic, Cairo, then Segoe UI. The TTF/OTF files are not
+//  shipped inside the program; any *.ttf / *.otf placed in a "fonts" folder next to the program is loaded
+//  at start, so the preferred family is used as soon as the files are there.
+inline QStringList preferredFamilies() {
+  return {QStringLiteral("IBM Plex Sans Arabic"), QStringLiteral("Cairo"), QStringLiteral("Segoe UI")};
+}
+
+inline int loadBundledFonts(const QString& dirPath) {
+  int loaded = 0;
+  const QDir dir(dirPath);
+  for(const QString& name : dir.entryList({QStringLiteral("*.ttf"), QStringLiteral("*.otf")}, QDir::Files))
+    if(QFontDatabase::addApplicationFont(dir.filePath(name)) >= 0)
+      loaded++;
+  return loaded;
+}
+
+//  First of the preferred families that is installed; empty when none is (keep the system font).
+inline QString pickFamily(const QStringList& installed) {
+  for(const QString& f : preferredFamilies())
+    if(installed.contains(f))
+      return f;
+  return QString();
+}
+
 inline void apply(int pct) {
   static const QFont base = QApplication::font();
+  static bool fontsLoaded = false;
+  if(!fontsLoaded) {
+    fontsLoaded = true;
+    loadBundledFonts(QCoreApplication::applicationDirPath() + QStringLiteral("/fonts"));
+  }
   QFont f = base;
-#ifdef Q_OS_WIN
-  if(QFontDatabase::families().contains(QStringLiteral("Segoe UI")))
-    f.setFamily(QStringLiteral("Segoe UI"));
-#endif
+  const QString family = pickFamily(QFontDatabase::families());
+  if(!family.isEmpty())
+    f.setFamily(family);
   if(base.pointSizeF() > 0)
     f.setPointSizeF(scaledPointSize(base.pointSizeF(), pct));
   QApplication::setFont(f);

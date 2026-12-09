@@ -52,6 +52,11 @@ add_library(lmc_core STATIC
     core/lmcstrings.cpp
     gui/main/mainwindow.cpp
     gui/main/navrail.cpp
+    gui/main/titlebar.cpp
+    gui/main/diagnosticsdialog.cpp
+    gui/widgets/modalframe.cpp
+    gui/widgets/glyphbutton.cpp
+    gui/main/welcomepage.cpp
     messaging/message.cpp
     messaging/messaging.cpp
     messaging/messagingproc.cpp
@@ -87,6 +92,11 @@ add_library(lmc_core STATIC
     gui/widgets/screenshot.h
     gui/widgets/regionselector.h
     gui/main/navrail.h
+    gui/main/titlebar.h
+    gui/main/diagnosticsdialog.h
+    gui/widgets/modalframe.h
+    gui/widgets/glyphbutton.h
+    gui/main/welcomepage.h
     gui/main/aboutdialog.h
     gui/main/connectiondialog.h
     gui/main/voicerecorder.h

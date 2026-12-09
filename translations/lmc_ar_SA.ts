@@ -1278,6 +1278,26 @@
         <source>Could not capture the screen.</source>
         <translation>تعذّر التقاط الشاشة.</translation>
     </message>
+    <message>
+        <source>Search in this conversation (opens the history)</source>
+        <translation>البحث في المحادثة (يفتح السجل)</translation>
+    </message>
+    <message>
+        <source>Share a file</source>
+        <translation>مشاركة ملف</translation>
+    </message>
+    <message>
+        <source>Contact information</source>
+        <translation>معلومات الزميل</translation>
+    </message>
+    <message>
+        <source>Attach a file</source>
+        <translation>إرفاق ملف</translation>
+    </message>
+    <message>
+        <source>More tools</source>
+        <translation>أدوات أخرى</translation>
+    </message>
 </context>
 <context>
     <name>lmcCore</name>
@@ -1773,6 +1793,34 @@ The program will close now and apply the restore the next time you start it. Con
         <source>The lock is on. The password is asked each time the program starts. It keeps people out of the program window; it does not encrypt your messages or files.</source>
         <translation>تم تفعيل القفل. تُطلب كلمة المرور عند كل تشغيل للبرنامج. هو يمنع الآخرين من فتح نافذة البرنامج، ولا يشفّر رسائلك أو ملفاتك.</translation>
     </message>
+    <message>
+        <source>Select a person from the list first, then choose the file.</source>
+        <translation>اختر شخصاً من القائمة أولاً ثم الملف.</translation>
+    </message>
+    <message>
+        <source>Search by name or department...</source>
+        <translation>بحث بالاسم أو القسم...</translation>
+    </message>
+    <message>
+        <source>Add a status or note...</source>
+        <translation>أضف حالة أو مذكرة...</translation>
+    </message>
+    <message>
+        <source>Change status</source>
+        <translation>تغيير الحالة</translation>
+    </message>
+    <message>
+        <source>No one is online right now</source>
+        <translation>لا يوجد متصلون حالياً</translation>
+    </message>
+    <message>
+        <source>MANARA scans your network automatically. People appear here as soon as they are found; this can take a few minutes across separate networks.</source>
+        <translation>يفحص منارة شبكتك تلقائياً، ويظهر الزملاء هنا فور العثور عليهم؛ قد يستغرق ذلك دقائق عند وجود شبكات منفصلة.</translation>
+    </message>
+    <message>
+        <source>Open the network diagnostics report</source>
+        <translation>فتح تقرير تشخيص الشبكة</translation>
+    </message>
 </context>
 <context>
     <name>lmcSettingsDialog</name>
@@ -2140,6 +2188,10 @@ The program will close now and apply the restore the next time you start it. Con
         <source>Switch to dark mode</source>
         <translation>التحويل إلى الوضع الداكن</translation>
     </message>
+    <message>
+        <source>Network diagnostics report</source>
+        <translation>تقرير تشخيص الشبكة</translation>
+    </message>
 </context>
 <context>
     <name>lmcConnectionDialog</name>
@@ -2225,6 +2277,133 @@ The program will close now and apply the restore the next time you start it. Con
     <message>
         <source>Your data was restored from the backup. The data it replaced was kept beside it in a folder ending with ".before-restore".</source>
         <translation>استُعيدت بياناتك من النسخة الاحتياطية. بقيت البيانات التي حلّت محلها بجانبها في مجلد ينتهي بـ ".before-restore".</translation>
+    </message>
+</context>
+<context>
+    <name>TitleBar</name>
+    <message>
+        <source>MANARA Messenger</source>
+        <translation>منارة ماسنجر</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <translation>القائمة</translation>
+    </message>
+    <message>
+        <source>Minimize</source>
+        <translation>تصغير</translation>
+    </message>
+    <message>
+        <source>Maximize</source>
+        <translation>تكبير</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>استعادة</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+</context>
+<context>
+    <name>LanPulse</name>
+    <message>
+        <source>Connected to the local network</source>
+        <translation>متصل بالشبكة المحلية</translation>
+    </message>
+    <message>
+        <source>Not connected to a network</source>
+        <translation>غير متصل بشبكة</translation>
+    </message>
+</context>
+<context>
+    <name>WelcomePage</name>
+    <message>
+        <source>Welcome to MANARA Messenger</source>
+        <translation>مرحباً بك في منارة ماسنجر</translation>
+    </message>
+    <message>
+        <source>Welcome to MANARA Messenger, %1</source>
+        <translation>مرحباً بك في منارة ماسنجر، %1</translation>
+    </message>
+    <message>
+        <source>Take a screenshot</source>
+        <translation>التقاط لقطة شاشة</translation>
+    </message>
+    <message>
+        <source>Select an area of the screen; it is copied and can be sent at once.</source>
+        <translation>حدّد منطقة من الشاشة؛ تُنسخ فوراً ويمكن إرسالها مباشرة.</translation>
+    </message>
+    <message>
+        <source>Send a quick file</source>
+        <translation>إرسال ملف سريع</translation>
+    </message>
+    <message>
+        <source>Pick a person in the list, then choose the file to send.</source>
+        <translation>اختر شخصاً من القائمة ثم الملف المراد إرساله.</translation>
+    </message>
+    <message>
+        <source>Start a group chat</source>
+        <translation>بدء محادثة جماعية</translation>
+    </message>
+    <message>
+        <source>Create a room and invite people from your network.</source>
+        <translation>أنشئ غرفة وادعُ زملاءك من شبكتك.</translation>
+    </message>
+</context>
+<context>
+    <name>lmcDiagnosticsDialog</name>
+    <message>
+        <source>Network diagnostics report</source>
+        <translation>تقرير تشخيص الشبكة</translation>
+    </message>
+    <message>
+        <source>This report contains no messages or file names, but it lists your network addresses: read it before you send it.</source>
+        <translation>لا يحتوي هذا التقرير على رسائل أو أسماء ملفات، لكنه يعرض عناوين شبكتك: اقرأه قبل إرساله.</translation>
+    </message>
+    <message>
+        <source>Find a device...</source>
+        <translation>البحث عن جهاز...</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>تحديث</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>نسخ</translation>
+    </message>
+    <message>
+        <source>Save...</source>
+        <translation>حفظ...</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+    <message>
+        <source>Save Diagnostics Report...</source>
+        <translation>حفظ تقرير التشخيص...</translation>
+    </message>
+    <message>
+        <source>Text files (*.txt)</source>
+        <translation>ملفات نصية (*.txt)</translation>
+    </message>
+    <message>
+        <source>The report was saved.</source>
+        <translation>تم حفظ التقرير.</translation>
+    </message>
+    <message>
+        <source>The file could not be written.</source>
+        <translation>تعذّرت كتابة الملف.</translation>
+    </message>
+</context>
+<context>
+    <name>QObject</name>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
     </message>
 </context>
 </TS>

@@ -12,9 +12,10 @@ private slots:
     rail.show();
     QSignalSpy files(&rail, &NavRail::filesClicked), groups(&rail, &NavRail::groupsClicked),
         bc(&rail, &NavRail::broadcastClicked), st(&rail, &NavRail::settingsClicked),
-        th(&rail, &NavRail::themeClicked), ch(&rail, &NavRail::chatsClicked);
+        th(&rail, &NavRail::themeClicked), ch(&rail, &NavRail::chatsClicked),
+        dg(&rail, &NavRail::diagnosticsClicked);
     const auto buttons = rail.findChildren<RailButton*>();
-    QCOMPARE(buttons.size(), 6);
+    QCOMPARE(buttons.size(), 7);
     for(RailButton* b : buttons)
       b->click();
     QCOMPARE(files.count(), 1);
@@ -23,10 +24,25 @@ private slots:
     QCOMPARE(st.count(), 1);
     QCOMPARE(th.count(), 1);
     QCOMPARE(ch.count(), 1);
+    QCOMPARE(dg.count(), 1);
+    QCOMPARE(rail.width(), 64);
+  }
+  void activeIndicatorAndPulse() {
+    NavRail rail;
+    rail.show();
+    QCOMPARE(rail.active(), RailButton::Chats);
+    rail.setActive(RailButton::Files);
+    QVERIFY(!rail.chatsButton()->isChecked());
+    rail.setChatsBadge(3);
+    QCOMPARE(rail.chatsButton()->badge(), 3);
+    rail.setLanOnline(true);
+    QVERIFY(rail.lanPulse()->online());
+    rail.setLanOnline(false);
+    QVERIFY(!rail.lanPulse()->online());
   }
   void rendersAllGlyphs() {
     NavRail rail;
-    rail.resize(76, 520);
+    rail.resize(64, 520);
     rail.show();
     const QImage light = rail.grab().toImage();
     rail.setDark(true);

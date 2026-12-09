@@ -2,6 +2,7 @@
 // Copyright (c) 2010 - 2012 Qualia Digital Solutions.
 // Copyright (c) 2026 LAN Messenger.
 #include "usertreewidget.h"
+#include "app/application.h"
 
 #include <QPainterPath>
 #include <QtWidgets/QApplication>
@@ -106,7 +107,7 @@ void lmcUserTreeWidgetDelegate::paint(QPainter* painter, const QStyleOptionViewI
   if(type == "Group") {
     //	Section header (MANARA): no box, small muted bold label; a soft rounded
     //	fill only when selected.
-    const bool darkGroup = palette.color(group, QPalette::Window).lightness() < 128;
+    const bool darkGroup = pTreeWidget->property("sidebarStyle").toBool() ? Application::wantsDarkStyle() : palette.color(group, QPalette::Window).lightness() < 128;
     if(isSelected) {
       painter->setRenderHint(QPainter::Antialiasing, true);
       painter->setPen(Qt::NoPen);
@@ -167,7 +168,8 @@ void lmcUserTreeWidgetDelegate::paint(QPainter* painter, const QStyleOptionViewI
   } else if(type == "User") {
     //	MANARA card: rounded row, circular avatar with a status dot, name and note.
     const bool detailed = pTreeWidget->view() == ULV_Detailed;
-    const bool dark = palette.color(group, QPalette::Window).lightness() < 128;
+    const bool onBlue0 = pTreeWidget->property("sidebarStyle").toBool();
+    const bool dark = onBlue0 ? Application::wantsDarkStyle() : palette.color(group, QPalette::Window).lightness() < 128;
     const bool hovered = option.state.testFlag(QStyle::State_MouseOver);
     const int statusIndex = pItem->data(0, StatusRole).toInt();
     const bool offline = (statusIndex == 5);
@@ -179,22 +181,26 @@ void lmcUserTreeWidgetDelegate::paint(QPainter* painter, const QStyleOptionViewI
     QColor cSelBorder = dark ? QColor(0x24, 0x31, 0x63) : QColor(0xCF, 0xE0, 0xFA);
     QColor cHover = dark ? QColor(0x12, 0x1E, 0x47) : QColor(0xF1, 0xF5, 0xFC);
     QColor cPanel = palette.color(group, QPalette::Base);
+    QColor cCard = cPanel;
+    QColor cBorder = cSelBorder;
     if(onBlue) {
-      const QColor blue = dark ? QColor(0x12, 0x2C, 0x6E) : QColor(0x17, 0x56, 0xBF);
-      cText = Qt::white;
-      cMuted = QColor(0xC9, 0xD8, 0xFF);
-      cSelBg = dark ? QColor(0x2A, 0x4A, 0x9A) : QColor(0x3E, 0x78, 0xD6);
-      cSelBorder = cSelBg;
-      cHover = dark ? QColor(0x1E, 0x3B, 0x85) : QColor(0x2B, 0x69, 0xCB);
-      cPanel = blue;
+      //  Roster panel (design spec): white row cards, #F1F5F9 on hover; dark mode uses the dark tokens.
+      cText = dark ? QColor(0xF8, 0xFA, 0xFC) : QColor(0x1E, 0x29, 0x3B);
+      cMuted = dark ? QColor(0x94, 0xA3, 0xB8) : QColor(0x64, 0x74, 0x8B);
+      cCard = dark ? QColor(0x24, 0x30, 0x44) : QColor(0xFF, 0xFF, 0xFF);
+      cBorder = dark ? QColor(0x33, 0x41, 0x55) : QColor(0xE2, 0xE8, 0xF0);
+      cSelBg = dark ? QColor(0x1E, 0x3A, 0x8A) : QColor(0xDB, 0xEA, 0xFE);
+      cSelBorder = dark ? QColor(0x3B, 0x82, 0xF6) : QColor(0x93, 0xC5, 0xFD);
+      cHover = dark ? QColor(0x33, 0x41, 0x55) : QColor(0xF1, 0xF5, 0xF9);
+      cPanel = cCard;
     }
 
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
     const QRect card = itemRect.adjusted(6, 2, -6, -2);
-    if(isSelected || hovered) {
-      painter->setPen(isSelected ? QPen(cSelBorder, 1) : QPen(Qt::NoPen));
-      painter->setBrush(isSelected ? cSelBg : cHover);
+    if(isSelected || hovered || onBlue) {
+      painter->setPen(isSelected ? QPen(cSelBorder, 1) : (onBlue ? QPen(cBorder, 1) : QPen(Qt::NoPen)));
+      painter->setBrush(isSelected ? cSelBg : (hovered ? cHover : cCard));
       painter->drawRoundedRect(QRectF(card).adjusted(0.5, 0.5, -0.5, -0.5), 12, 12);
     }
     if(offline)
@@ -223,7 +229,7 @@ void lmcUserTreeWidgetDelegate::paint(QPainter* painter, const QStyleOptionViewI
         QPixmap pm = avatar.value<QIcon>().pixmap(QSize(avatarSize, avatarSize));
         painter->drawPixmap(avatarRect, pm);
       } else {
-        painter->fillRect(avatarRect, onBlue ? QColor(0xF9, 0x73, 0x16) : QColor(0x1E, 0x4F, 0xC2));
+        painter->fillRect(avatarRect, onBlue ? QColor(0x25, 0x63, 0xEB) : QColor(0x1E, 0x4F, 0xC2));
         painter->setPen(Qt::white);
         QFont f = painter->font();
         f.setBold(true);
@@ -275,7 +281,7 @@ void lmcUserTreeWidgetDelegate::paint(QPainter* painter, const QStyleOptionViewI
       painter->save();
       painter->setOpacity(1.0);
       painter->setPen(Qt::NoPen);
-      painter->setBrush(pItem->data(0, MutedRole).toBool() ? QColor(0x8A, 0x94, 0xAD) : QColor(0xF9, 0x73, 0x16));
+      painter->setBrush(pItem->data(0, MutedRole).toBool() ? QColor(0x94, 0xA3, 0xB8) : QColor(0xEF, 0x44, 0x44));
       painter->drawRoundedRect(badge, 10, 10);
       QFont bf = painter->font();
       bf.setBold(true);
@@ -318,16 +324,16 @@ void lmcUserTreeWidgetDelegate::paint(QPainter* painter, const QStyleOptionViewI
         if(chipW) {
           QRect chip(cx, cluster.top(), chipW, 18);
           painter->setPen(Qt::NoPen);
-          painter->setBrush(onBlue ? QColor(255, 255, 255, 46) : (dark ? QColor(0x1B, 0x2C, 0x66) : QColor(0xE3, 0xEC, 0xFD)));
+          painter->setBrush(onBlue ? (dark ? QColor(0x1E, 0x3A, 0x8A) : QColor(0xE0, 0xE7, 0xFF)) : (dark ? QColor(0x1B, 0x2C, 0x66) : QColor(0xE3, 0xEC, 0xFD)));
           painter->drawRoundedRect(chip, 9, 9);
           painter->setFont(chipFont);
-          painter->setPen(onBlue ? QColor(Qt::white) : (dark ? QColor(0xC9, 0xD8, 0xFF) : QColor(0x17, 0x56, 0xBF)));
+          painter->setPen(onBlue ? (dark ? QColor(0xBF, 0xDB, 0xFE) : QColor(0x1D, 0x4E, 0xD8)) : (dark ? QColor(0xC9, 0xD8, 0xFF) : QColor(0x17, 0x56, 0xBF)));
           painter->drawText(chip, Qt::AlignCenter, chipText);
           cx += chipW + gap;
         }
         if(barsW) {
           const QColor on = quality >= 3 ? QColor(0x16, 0xA3, 0x4A) : (quality == 2 ? QColor(0xF5, 0x9E, 0x0B) : QColor(0xDC, 0x26, 0x26));
-          const QColor off = onBlue ? QColor(255, 255, 255, 70) : (dark ? QColor(0x3A, 0x48, 0x7A) : QColor(0xCB, 0xD3, 0xE3));
+          const QColor off = onBlue ? (dark ? QColor(0x47, 0x55, 0x69) : QColor(0xCB, 0xD5, 0xE1)) : (dark ? QColor(0x3A, 0x48, 0x7A) : QColor(0xCB, 0xD3, 0xE3));
           painter->setPen(Qt::NoPen);
           for(int i = 0; i < 4; i++) {
             const int h = 5 + i * 3;
